@@ -1,7 +1,7 @@
 import React, { Dispatch, RefObject, SetStateAction, useEffect, useRef, useState } from "react";
 import cn from "classnames";
-import Icon from "../Icon";
 import styles from "./Dropdown.module.sass";
+import { FiChevronDown } from "react-icons/fi";
 
 type PageProps = {
   className?: string;
@@ -59,7 +59,7 @@ const Dropdown = ({ className, headClass, bodyClass, label, name, value, options
         <div className={cn(styles.head, headClass)} onClick={() => setVisible(readOnly ? false : !visible)}>
           <div className={styles.selection}>{Array.isArray(options) ? value : getKeyByValue(options, value)}</div>
           <div className={styles.arrow}>
-            <Icon name="arrow-bottom" size="10" />
+            <FiChevronDown size={12} />
           </div>
         </div>
         <div className={cn(styles.body, bodyClass)}>
