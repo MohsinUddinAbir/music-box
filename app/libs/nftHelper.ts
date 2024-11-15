@@ -64,7 +64,7 @@ export const getAssetBatch = async (ids: Array<string>): Promise<Array<DasApiAss
 export const prepareNftData = (asset: DasApiAsset) => {
   let image = "";
   let links = asset.content.links;
-  if (!links) return null;
+
   if (Array.isArray(links)) {
     if (links.length > 0 && links[0].image && typeof links[0].image == "string") {
       image = links[0].image;

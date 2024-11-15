@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
 
     const collections: DigitalCollectionData[] = [];
     for (let asset of assets) {
-      if (asset.metadata.collectionDetails.__option == "Some") {
+      if (asset.metadata.collectionDetails.__option === "Some") {
         const jsonData = await fetchJsonMetadata(umi, asset.metadata.uri);
         const collection: DigitalCollectionData = {
           mint: asset.mint.publicKey.toString(),
