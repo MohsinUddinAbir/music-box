@@ -5,12 +5,15 @@ import mime from "mime";
 
 type FileTypes = ".jpg" | ".jpeg" | ".png" | ".gif";
 
-type Params = {
-  path: string[];
+type Content = {
+  params: Promise<{
+    paths: string[];
+  }>;
 };
 
-export async function GET(request: NextRequest, context: { params: Params }) {
-  const filePath = path.resolve(`./public/uploads/${context.params.path.join("/")}`);
+export async function GET(request: NextRequest, context: Content) {
+  const { paths } = await context.params;
+  const filePath = path.resolve(`./public/uploads/${paths.join("/")}`);
   try {
     if (fs.existsSync(filePath)) {
       const contentType = mime.getType(filePath) || "application/octet-stream";
