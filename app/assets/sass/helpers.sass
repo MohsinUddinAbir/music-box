@@ -1,0 +1,160 @@
+// colors
+$white: #ffffff
+$blue: #006b96
+$blue-light: #4BC9F0
+$blue-dark: #004e97
+$purple: #9757D7
+$purple-light: #CDB4DB
+$red: #e91d1d
+$pink: #EF466F
+$green: #45B26B
+$asphalt: #E4D7CF
+$yellow: #FFD166
+$orange: #ff821c
+
+$neutrals1: #141416
+$neutrals2: #23262F
+$neutrals3: #353945
+$neutrals4: #777E90
+$neutrals5: #B1B5C3
+$neutrals6: #E6E8EC
+$neutrals7: #F4F5F6
+$neutrals8: #FCFCFD
+
+// media queries
+=w
+  @media only screen and (max-width: "1419px")
+    @content
+=x
+  @media only screen and (max-width: "1339px")
+    @content
+=d
+  @media only screen and (max-width: "1179px")
+    @content
+=t
+  @media only screen and (max-width: "1023px")
+    @content
+=m
+  @media only screen and (max-width: "767px")
+    @content
+=a
+  @media only screen and (max-width: "639px")
+    @content
+=s
+  @media only screen and (max-width: "474px")
+    @content
+
+=_w
+  @media only screen and (min-width: "1420px")
+    @content
+=_x
+  @media only screen and (min-width: "1340px")
+    @content
+=_d
+  @media only screen and (min-width: "1180px")
+    @content
+=_t
+  @media only screen and (min-width: "1024px")
+    @content
+=_m
+  @media only screen and (min-width: "768px")
+    @content
+=_a
+  @media only screen and (min-width: "640px")
+    @content
+=_s
+  @media only screen and (min-width: "475px")
+    @content
+
+// media query width
+=sw-max($width)
+  @media only screen and (max-width: $width+ "px")
+    @content
+
+=sw-min($width)
+  @media only screen and (min-width: $width+ "px")
+    @content
+
+// theme
+=dark
+  @at-root :global(.dark) &
+    @content
+
+=dark-common
+  @at-root .dark &
+    @content
+
+// placeholder
+=placeholder
+  &::placeholder
+    @content
+
+// fonts
+%dm-sans
+  font-family: 'DM Sans', sans-serif
+
+%poppins
+  font-family: 'Poppins', sans-serif
+
+// typography
+%body-1
+  font-size: 24px
+  line-height: calc(32/24)
+  letter-spacing: -.01em
+
+%body-bold-1
+  font-size: 24px
+  line-height: calc(32/24)
+  font-weight: 600
+  letter-spacing: -.01em
+
+%body-2
+  font-size: 16px
+  line-height: calc(24/16)
+
+%body-bold-2
+  font-size: 16px
+  line-height: calc(24/16)
+  font-weight: 500
+
+%caption-1
+  font-size: 14px
+  line-height: calc(24/14)
+
+%caption-bold-1
+  font-size: 14px
+  line-height: calc(24/14)
+  font-weight: 500
+
+%caption-2
+  font-size: 12px
+  line-height: calc(20/12)
+
+%caption-bold-2
+  font-size: 12px
+  line-height: calc(20/12)
+  font-weight: 600
+
+%hairline-1
+  font-size: 16px
+  line-height: 1
+  font-weight: 700
+  text-transform: uppercase
+
+%hairline-2
+  font-size: 12px
+  line-height: 1
+  font-weight: 700
+  text-transform: uppercase
+
+%button-1
+  @extend %dm-sans
+  font-size: 16px
+  font-weight: 700
+  line-height: 1
+
+%button-2
+  @extend %dm-sans
+  font-size: 14px
+  line-height: calc(16/14)
+  font-weight: 700

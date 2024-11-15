@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from "next/server";
+import { umi, umiCluster } from "@/app/libs/umi";
+import { DigitalCollectionData } from "@/types/nft-types";
+import { fetchAllDigitalAsset, fetchJsonMetadata } from "@metaplex-foundation/mpl-token-metadata";
+import util from "util";
+
+export async function GET(request: NextRequest) {
+  try {
+    const assets = await fetchAllDigitalAsset(umiCluster, []);
+    // console.log(util.inspect(assets, { showHidden: false, depth: null, colors: true }));
+
+    const collections: DigitalCollectionData[] = [];
+    for (let asset of assets) {
+      if (asset.metadata.collectionDetails.__option == "Some") {
+        const jsonData = await fetchJsonMetadata(umi, asset.metadata.uri);
+        const collection: DigitalCollectionData = {
+          mint: asset.mint.publicKey.toString(),
+          name: asset.metadata.name,
+          symbol: asset.metadata.symbol,
+          image: jsonData.image,
+          description: jsonData.description,
+          updateAuthority: asset.metadata.updateAuthority.toString(),
+        };
+        collections.push(collection);
+      }
+    }
+
+    return NextResponse.json(collections);
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ message: "Something went wrong!" }, { status: 500 });
+  }
+}

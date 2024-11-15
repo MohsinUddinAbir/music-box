@@ -1,0 +1,33 @@
+@import @/app/assets/sass/helpers
+
+.category
+	@extend %body-bold-2
+
+.cards
+	display: flex
+	flex-wrap: wrap
+	flex-direction: row
+	gap: 8px
+	overflow-x: auto
+	-ms-overflow-style: none
+	scrollbar-width: none
+	-webkit-overflow-scrolling: touch
+
+.card
+	width: auto
+	padding: 10px 12px
+	display: flex
+	flex-shrink: 0
+	align-items: center
+	justify-content: center
+	border-radius: 12px
+	border: 2px solid transparent
+	cursor: pointer
+	background: $neutrals7
+	@extend %button-2
+	+dark
+		background: $neutrals2
+	&:hover
+		border: 2px solid $neutrals4
+	&.active
+		border: 2px solid $blue
