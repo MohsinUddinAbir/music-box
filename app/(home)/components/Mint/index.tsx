@@ -407,6 +407,8 @@ const MintNft = ({ config }: Props) => {
   useEffect(() => {
     if (session && session.user.merkleTree) {
       checkMerkleTreeCapacity(session.user.merkleTree);
+    } else {
+      setCheckingCapacity(false);
     }
   }, [session, checkMerkleTreeCapacity]);
 
