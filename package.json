@@ -10,8 +10,6 @@
   },
   "dependencies": {
     "@metaplex-foundation/digital-asset-standard-api": "^1.0.4",
-    "@metaplex-foundation/js": "^0.20.1",
-    "@metaplex-foundation/mpl-auction-house": "^2.5.1",
     "@metaplex-foundation/mpl-bubblegum": "^4.2.1",
     "@metaplex-foundation/mpl-candy-machine": "^6.0.1",
     "@metaplex-foundation/mpl-core": "^1.1.1",
@@ -47,7 +45,6 @@
   "devDependencies": {
     "@svgr/webpack": "^8.1.0",
     "@types/crypto-js": "^4.2.2",
-    "@types/mime": "^4.0.0",
     "@types/mime-types": "^2.1.4",
     "@types/node": "^20",
     "@types/react": "^18",

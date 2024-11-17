@@ -1,7 +1,5 @@
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
 
-export const PLATFORM_PK = process.env.APP_PK;
-
 export const NEXT_BASE_URL = process.env.NEXT_BASE_URL;
 
 export const SOLANA_NETWORK = (() => {
