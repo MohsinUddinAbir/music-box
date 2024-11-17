@@ -197,8 +197,8 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
 
   return (
     <div>
-      <div className="border-b border-solid border-gray-600 pb-5 mb-10">
-        <div className="my-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="border-b border-solid border-gray-600 mb-6">
+        <div className="my-10 grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="flex justify-center">
             <div>
               <div className="shadow-lg rounded-xl bg-gray-800">

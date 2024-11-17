@@ -429,6 +429,8 @@ const MintNft = ({ config }: Props) => {
                       <button className={classNames("font-semibold rounded-full px-4 py-2 bg-white text-gray-900")}>Create Merkle Tree</button>
                     </div>
                   </div>
+
+                  <CreateMerkleTree user={session.user} handleGoNextPage={handleGoCollectionPage} />
                 </div>
               ) : (
                 <div className="mt-5">
@@ -469,8 +471,8 @@ const MintNft = ({ config }: Props) => {
 
                   {activeTab === 1 && (
                     <div>
-                      <div className="border-b border-solid border-gray-600 pb-5 mb-10">
-                        <div className="my-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="border-b border-solid border-gray-600 mb-6">
+                        <div className="my-10 grid grid-cols-1 lg:grid-cols-2 gap-6">
                           <div>
                             <div className="flex justify-center">
                               <div className="w-96 shadow-lg rounded-xl bg-gray-800">
@@ -743,8 +745,8 @@ const MintNft = ({ config }: Props) => {
 
                   {activeTab === 2 && (
                     <div>
-                      <div className="border-b border-solid border-gray-600 pb-5 mb-10">
-                        <div className="my-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="border-b border-solid border-gray-600 mb-6">
+                        <div className="my-10 grid grid-cols-1 lg:grid-cols-2 gap-6">
                           <div className="flex justify-center">
                             {image && imageSrc ? (
                               <div className="w-96">

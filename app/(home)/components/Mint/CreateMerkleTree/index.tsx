@@ -94,8 +94,8 @@ const CreateMerkleTree = ({ user, handleGoNextPage }: Props) => {
 
   return (
     <div>
-      <div className="border-b border-solid border-gray-600 mb-10">
-        <div className="my-6 grid grid-cols-1 lg:grid-cols-2 gap-0 lg:gap-6">
+      <div className="border-b border-solid border-gray-600 mb-6">
+        <div className="my-10 grid grid-cols-1 lg:grid-cols-2 gap-0 lg:gap-6">
           <div></div>
           <div>
             <div className="text-xl font-semibold">Create Merkle Tree</div>
