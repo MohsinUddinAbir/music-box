@@ -15,6 +15,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { getCsrfToken, signIn, signOut, useSession } from "next-auth/react";
 import { amountToNumber, publicKey } from "@metaplex-foundation/umi";
 import SolLogo from "@/app/assets/images/logo/solana-sol-logo.svg";
+import DisplayImage from "@/app/components/Common/DisplayImage";
 
 const Headers = () => {
   const umi = useUmi();
@@ -148,11 +149,9 @@ const Headers = () => {
                   <button
                     type="button"
                     onClick={() => setVisibleUserMenu(!visibleUserMenu)}
-                    className="flex text-sm bg-gray-800 rounded-full ring-2 ring-sky-600 focus:ring-sky-500 focus:outline-none"
+                    className="relative w-10 h-10 flex text-sm bg-gray-800 rounded-full overflow-hidden ring-2 ring-sky-600 focus:ring-sky-500 focus:outline-none"
                   >
-                    <div className="relative w-10 h-10">
-                      <Image className="rounded-full" src="/images/defaults/avatar.png" alt="user photo" fill />
-                    </div>
+                    <DisplayImage className={"object-cover"} src={session.user.avatar ? session.user.avatar : "/images/defaults/avatar.png"} alt="Avatar" fill />
                   </button>
 
                   <div
@@ -163,7 +162,7 @@ const Headers = () => {
                     <div className="absolute -top-4 right-2 w-4 h-4 border-8 border-b-white border-l-transparent border-t-transparent border-r-transparent dark:border-b-gray-700"></div>
                     <Link
                       href={`/u/${session.user.wallet}`}
-                      className="px-4 py-2 block text-left mt-2 border-b border-b-gray-100 dark:border-b-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 dark:text-gray-200 dark:hover:text-white"
+                      className="px-4 py-2 block whitespace-nowrap text-left mt-2 border-b border-b-gray-100 dark:border-b-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 dark:text-gray-200 dark:hover:text-white"
                     >
                       <span className="block text-sm text-gray-900 dark:text-white">{_.truncate(session.user.name, { length: 20 })}</span>
                       {/* <span className="block text-sm  text-gray-500 truncate dark:text-gray-400">{_.truncate(session.user.wallet, { length: 20 })}</span> */}
@@ -172,7 +171,7 @@ const Headers = () => {
                       <li>
                         <button
                           onClick={copyWallet}
-                          className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 dark:text-gray-200 dark:hover:text-white"
+                          className="block whitespace-nowrap w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 dark:text-gray-200 dark:hover:text-white"
                         >
                           Copy address
                         </button>
@@ -180,7 +179,7 @@ const Headers = () => {
                       <li>
                         <button
                           onClick={handleSignOut}
-                          className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 dark:text-gray-200 dark:hover:text-white"
+                          className="block whitespace-nowrap w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 dark:text-gray-200 dark:hover:text-white"
                         >
                           Logout
                         </button>

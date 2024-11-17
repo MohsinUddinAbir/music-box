@@ -23,7 +23,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ signature, merkleTree: merkleTree.publicKey.toString() });
   } catch (error) {
-    console.error("Error creating transaction:", error);
-    return NextResponse.json({ error: "Error creating transaction" }, { status: 500 });
+    return NextResponse.json({ message: "Error creating transaction" }, { status: 500 });
   }
 }

@@ -4,66 +4,68 @@ import bs58 from "bs58";
 import toast from "react-hot-toast";
 import useUmi from "@/app/hooks/useUmi";
 import { NftData } from "@/types/nft-types";
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useState } from "react";
 import { Transaction } from "@solana/web3.js";
 import Modal from "@/app/components/Common/Modal";
 import DisplayImage from "@/app/components/Common/DisplayImage";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { MarketplaceConfig } from "@/types/base-types";
+import { SigninMessage } from "@/app/utils/SigninMessage";
+import { getCsrfToken } from "next-auth/react";
+import listService from "@/app/services/ListService";
 
 type Props = {
   nft: NftData;
+  config: MarketplaceConfig;
   handleClose: () => void;
+  handleUnlisted: () => void;
 };
 
-const UnlistModal = ({ nft, handleClose }: Props) => {
+const UnlistModal = ({ config, nft, handleClose, handleUnlisted }: Props) => {
   const umi = useUmi();
   const wallet = useWallet();
   const [loading, setLoading] = useState(false);
 
-  const handleUnlistItem = async (ev: FormEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    try {
-      if (!wallet.publicKey || !wallet.signTransaction) return;
-      const publicKey = wallet.publicKey; // Replace with the actual public key
+  const handleUnlistItem = useCallback(
+    async (ev: FormEvent<HTMLFormElement>) => {
+      try {
+        ev.preventDefault();
 
-      const createResponse = await fetch("/api/create-tx", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ publicKey }),
-      });
-      const { transaction: transactionBase58 } = await createResponse.json();
+        const csrf = await getCsrfToken();
+        if (!wallet.publicKey || !csrf || !wallet.signMessage || !nft.listing) return;
+        setLoading(true);
 
-      console.log(transactionBase58);
+        const message = new SigninMessage({
+          domain: window.location.host,
+          publicKey: wallet.publicKey?.toBase58(),
+          statement: `Are you sure? you want to unlist this item?`,
+          nonce: csrf,
+        });
 
-      // Decode and deserialize the transaction
-      const transactionBuffer = bs58.decode(transactionBase58);
-      const transaction = Transaction.from(transactionBuffer);
+        const data = new TextEncoder().encode(message.prepare());
+        const signature = await wallet.signMessage(data);
+        const serializedSignature = bs58.encode(signature);
 
-      // Request signature from the wallet (e.g., using Phantom)
-      const signedTransaction = await wallet.signTransaction(transaction);
-
-      // Send the signed transaction to the backend
-      const signedTransactionBase58 = bs58.encode(signedTransaction.serialize());
-      console.log(signedTransactionBase58);
-
-      // const submitResponse = await fetch("/api/submit-tx", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify({
-      //     transaction: signedTransactionBase58,
-      //   }),
-      // });
-
-      // const result = await submitResponse.json();
-
-      // console.log(result);
-    } catch (error) {
-      console.error("Transaction error:", error);
-    }
-  };
+        const response = await listService.unlistItem({
+          id: nft.listing.id,
+          message: JSON.stringify(message),
+          signature: serializedSignature,
+        });
+        toast.success(response.data.message);
+        setLoading(false);
+        handleClose();
+        handleUnlisted();
+      } catch (err: any) {
+        console.error(err);
+        toast.error(err.message || "Something went wrong! Please try again!");
+        setLoading(false);
+      }
+    },
+    [wallet, nft, handleClose, handleUnlisted]
+  );
 
   return (
-    <Modal visible={true} setVisible={() => handleClose()} outerClassName="!bg-gray-900">
+    <Modal visible={true} handleClose={handleClose} outerClassName="!bg-gray-900">
       <div>
         <div className="font-semibold text-2xl">Unlist NFT</div>
         <form onSubmit={handleUnlistItem}>
@@ -79,11 +81,11 @@ const UnlistModal = ({ nft, handleClose }: Props) => {
             </div>
           </div>
           <div className="mt-6">
-            <div className="mb-3">Are you sure? you want unlist this item?</div>
+            <div className="mb-3 text-center text-yellow-500 text-base font-semibold">Are you sure? you want unlist this item?</div>
           </div>
           <div className="mt-6">
             <button type="submit" disabled={loading} className={"button w-full"}>
-              List
+              Unlist
             </button>
           </div>
         </form>

@@ -18,6 +18,10 @@ class AuthService {
     });
   }
 
+  async updateMerkleTree(data: { merkleTree: string }) {
+    return ApiClient.post<UpdateResponse>(`/user/update-merkle-tree`, data);
+  }
+
   async disconnectTwitter() {
     return ApiClient.delete<UpdateResponse>(`/user/xauth`);
   }

@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     }
 
     const user = await prisma.user.findUnique({
-      where: { wallet: auth.id },
+      where: { id: auth.id },
       include: {
         twitter: true,
         discord: true,

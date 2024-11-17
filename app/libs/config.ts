@@ -13,10 +13,15 @@ export const SOLANA_NETWORK = (() => {
 })();
 
 export const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
+export const ENCRYPT_SECRET_KEY = process.env.ENCRYPT_SECRET_KEY!;
 
 export const MERKLE_TREE_ADDRESS = "2HduUwZ7jTRVWJmzjbdhTi2xqeNVsmUt46zrMibu59sL";
 export const AUCTION_HOUSE_ID = "2dNHEx3PGLiTyMNkJKXMQMNcQ2g9bChzXFMGpKTDhSEp";
 export const AUCTION_HOUSE_ADDRESS = "2dNHEx3PGLiTyMNkJKXMQMNcQ2g9bChzXFMGpKTDhSEp";
+export const FEE_DESTINATION_ADDRESS = "HmByAeLgkXxeWEYeKdQRFkkXdZBK9PYUaVd7gD3ZmnR3";
+
+export const SELLER_FEE_PERCENT = 5; // %
+export const COLLECTION_CREATION_FEE = 0.05; // SOL
 
 export const TWITTER_CLIENT_ID = process.env.TWITTER_CLIENT_ID!;
 export const TWITTER_CLIENT_SECRET = process.env.TWITTER_CLIENT_SECRET!;

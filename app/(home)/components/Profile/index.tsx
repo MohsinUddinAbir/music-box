@@ -9,17 +9,18 @@ import { useSession } from "next-auth/react";
 import { FiCheck, FiCopy, FiEdit, FiX } from "react-icons/fi";
 import { PiDiscordLogo, PiXLogo } from "react-icons/pi";
 import useFetchData from "@/app/hooks/useFetchData";
-import Modal from "@/app/components/Common/Modal";
 import authService from "@/app/services/AuthService";
 import EditProfile from "@/app/(home)/components/Profile/EditProfile";
 import DisplayImage from "@/app/components/Common/DisplayImage";
 import UserItems from "./UserItems";
+import { MarketplaceConfig } from "@/types/base-types";
 
 type Props = {
+  config: MarketplaceConfig;
   user: IUser;
 };
 
-const Profile = ({ user: u }: Props) => {
+const Profile = ({ config, user: u }: Props) => {
   const { data: session, update: updateSession } = useSession();
   const { data: user, setData: setUser, fetchData: fetchUser } = useFetchData<IUser>(u);
 
@@ -83,10 +84,10 @@ const Profile = ({ user: u }: Props) => {
   };
 
   return (
-    <div className="mb-20">
+    <>
       <div className="relative mb-8 h-80">
         <div className="relative top-0 w-full h-full">
-          <DisplayImage className="object-cover" src={user.banner ? user.banner : "/images/defaults/banner-dark.webp"} alt="Avatar" fill />
+          <DisplayImage className="object-cover" src={user.banner ? user.banner : "/images/defaults/banner-dark.webp"} alt="Banner" fill />
         </div>
         <div className="absolute top-0 w-full h-full bg-gray-900/70">
           <div className="max-w-screen-xl mx-auto px-4 py-4">
@@ -183,23 +184,21 @@ const Profile = ({ user: u }: Props) => {
               ) : null}
             </div>
 
-            {session && session.user.id === user.id ? (
-              <Modal visible={visibleEditModal} setVisible={setVisibleEditModal}>
-                <EditProfile
-                  session={session}
-                  handleClose={setVisibleEditModal}
-                  handleUpdated={() => {
-                    handleReloadUser();
-                    setVisibleEditModal(false);
-                  }}
-                />
-              </Modal>
+            {session && session.user.id === user.id && visibleEditModal ? (
+              <EditProfile
+                session={session}
+                handleClose={() => setVisibleEditModal(false)}
+                handleUpdated={() => {
+                  handleReloadUser();
+                  setVisibleEditModal(false);
+                }}
+              />
             ) : null}
           </div>
         </div>
       </div>
 
-      <div className="max-w-screen-xl mx-auto px-4">
+      <div className="max-w-screen-xl mx-auto my-10 px-4">
         {/* <div className="nav mb-3 w-full py-2 overflow-y-auto">
           <div className="flex gap-2">
             {tabs.map((item, index) => (
@@ -216,11 +215,11 @@ const Profile = ({ user: u }: Props) => {
           </div>
         </div> */}
 
-        {activeTab === 0 && <UserItems user={user} />}
+        {activeTab === 0 && <UserItems config={config} user={user} />}
 
         {activeTab === 1 && <div></div>}
       </div>
-    </div>
+    </>
   );
 };
 

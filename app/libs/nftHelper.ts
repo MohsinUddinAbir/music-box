@@ -42,14 +42,14 @@ export const getAsset = async (mintAddress: string): Promise<DasApiAsset | null>
 
 export const getAssetBatch = async (ids: Array<string>): Promise<Array<DasApiAsset>> => {
   try {
-    const validIds: string[] = [];
-    for (let id of ids) {
-      const isValid = validateAccount(id);
-      if (isValid) {
-        validIds.push(id);
-      }
-    }
-    const assets = await umi.rpc.call("getAssetBatch", [validIds]);
+    // const validIds: string[] = [];
+    // for (let id of ids) {
+    //   const isValid = validateAccount(id);
+    //   if (isValid) {
+    //     validIds.push(id);
+    //   }
+    // }
+    const assets = await umi.rpc.call("getAssetBatch", [ids]);
     if (assets && Array.isArray(assets)) {
       return assets;
     } else {
@@ -74,6 +74,31 @@ export const prepareNftData = (asset: DasApiAsset) => {
     if (links.image && typeof links.image == "string") {
       // @ts-ignore
       image = links.image;
+    }
+  }
+
+  const files = asset.content.files;
+  let category:
+    | {
+        type: "image" | "audio" | "video";
+        url: string;
+      }
+    | undefined = undefined;
+
+  if (files) {
+    const audio = files.find((file) => file.mime?.startsWith("audio"));
+    if (audio && audio.uri) {
+      category = {
+        type: "audio",
+        url: audio.uri,
+      };
+    }
+    const video = files.find((file) => file.mime?.startsWith("video"));
+    if (video && video.uri) {
+      category = {
+        type: "video",
+        url: video.uri,
+      };
     }
   }
 
@@ -126,6 +151,7 @@ export const prepareNftData = (asset: DasApiAsset) => {
     interface: asset.interface,
     tokenStandard: tokenStandard ?? 0,
     files: asset.content.files,
+    category,
     creators: asset.creators,
     attributes: asset.content.metadata.attributes,
   };
@@ -272,34 +298,4 @@ export const getMeAssetByMint = async (address: string) => {
     console.log(err);
     return null;
   }
-};
-
-const collection = {
-  interface: "MplCoreCollection",
-  id: "4sK4zjjEooX56eFJMc1vZhiyZT8NHRTkckN7YMg314t5",
-  content: {
-    $schema: "https://schema.metaplex.com/nft1.0.json",
-    json_uri: "https://arweave.net/FqHKrdeXmBxom5mXCe5HzsoaodUY6XZVvJ1Nc53hyyju",
-    files: [
-      {
-        uri: "https://arweave.net/7aGuiefGH3jHtD1126f5P3zaxuLmfCCAKuVWuNSmsAk8",
-        cdn_uri: "https://cdn.helius-rpc.com/cdn-cgi/image//https://arweave.net/7aGuiefGH3jHtD1126f5P3zaxuLmfCCAKuVWuNSmsAk8",
-        mime: "image/png",
-      },
-    ],
-    metadata: { description: "My test collection", name: "My Collection", symbol: "" },
-    links: { image: "https://arweave.net/7aGuiefGH3jHtD1126f5P3zaxuLmfCCAKuVWuNSmsAk8" },
-  },
-  authorities: [{ address: "4Bc9MBNq7N4W5aaKngaMZQmm3hD7Hh3WejCkptkwRf5y", scopes: ["full"] }],
-  compression: { eligible: false, compressed: false, data_hash: "", creator_hash: "", asset_hash: "", tree: "", seq: 0, leaf_id: 0 },
-  grouping: [],
-  royalty: { royalty_model: "creators", target: null, percent: 0, basis_points: 0, primary_sale_happened: false, locked: false },
-  creators: [],
-  ownership: { frozen: false, delegated: false, delegate: null, ownership_model: "single", owner: "4Bc9MBNq7N4W5aaKngaMZQmm3hD7Hh3WejCkptkwRf5y" },
-  supply: null,
-  mutable: true,
-  burnt: false,
-  plugins: {},
-  mpl_core_info: { num_minted: 0, current_size: 0, plugins_json_version: 1 },
-  external_plugins: [],
 };

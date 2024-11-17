@@ -14,6 +14,13 @@ type Context = {
 export async function GET(request: NextRequest, { params }: Context) {
   try {
     const { wa: walletAddress } = await params;
+
+    const user = await prisma.user.findFirstOrThrow({
+      where: {
+        wallet: walletAddress,
+      },
+    });
+
     const owner = publicKey(walletAddress);
 
     let page = 1;
@@ -55,9 +62,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     const totalItems = await prisma.listing.count({
       where: {
         status: { in: ["LISTED", "SELLING", "WITHDRADING"] },
-        user: {
-          wallet: walletAddress,
-        },
+        userId: user.id,
         OR: [
           {
             name: {
@@ -72,14 +77,13 @@ export async function GET(request: NextRequest, { params }: Context) {
         ],
       },
     });
-    const totalPages = Math.ceil(totalItems / take);
+    let totalPages = Math.ceil(totalItems / take);
+    totalPages = totalPages === 0 ? 1 : totalPages;
 
     const listings = await prisma.listing.findMany({
       where: {
         status: { in: ["LISTED", "SELLING", "WITHDRADING"] },
-        user: {
-          wallet: walletAddress,
-        },
+        userId: user.id,
         OR: [
           {
             name: {
@@ -93,8 +97,19 @@ export async function GET(request: NextRequest, { params }: Context) {
           },
         ],
       },
+      orderBy: orderBy,
       skip: skip,
       take: take,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            wallet: true,
+            avatar: true,
+          },
+        },
+      },
     });
 
     const listingIds = listings.map((listing) => listing.mint);
@@ -108,7 +123,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     }
 
     let takeLeft = 0;
-    page = page - totalPages;
+    page = page - totalPages + 1;
     if (page > 0) {
       takeLeft = take - assets.length;
     }
@@ -134,6 +149,10 @@ export async function GET(request: NextRequest, { params }: Context) {
     for (let nft of nfts) {
       const listing = listings.find((list) => list.mint === nft.mint);
       nft.listing = listing;
+
+      if (listing) {
+        nft.owner = listing.user.wallet;
+      }
 
       const collection = collections.find((coll) => coll.mint === nft.collection);
       if (collection) {

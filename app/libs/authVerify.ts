@@ -12,7 +12,7 @@ export const getAuthUser = async (req: NextRequest) => {
   }
 
   const auth = await prisma.user.findUnique({
-    where: { id: token.sub },
+    where: { wallet: token.sub },
   });
   return auth;
 };

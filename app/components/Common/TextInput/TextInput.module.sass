@@ -1,4 +1,4 @@
-@import @/app/assets/sass/helpers
+@use "@/app/assets/sass/helpers"
 
 .wrap
 	width: 100%
@@ -6,28 +6,31 @@
 .label
 	margin-bottom: 12px
 	@extend %hairline-2
-	color: $neutrals5
+	color: helpers.$neutrals5
 
 .input
 	width: 100%
 	height: 48px
 	padding: 0 14px
 	border-radius: 12px
-	border: 2px solid $neutrals6
+	border: 2px solid helpers.$neutrals6
 	background: none
 	@extend %poppins
 	@extend %caption-bold-1
-	color: $neutrals2
+	color: helpers.$neutrals2
 	resize: none
-	transition: border-color .2s
-	+dark
-		border-color: $neutrals3
-		color: $neutrals8
-	+placeholder
-		color: $neutrals4
+	transition: border-color 0.2s ease-in-out
+
+	@include helpers.dark
+		border-color: helpers.$neutrals3
+		color: helpers.$neutrals8
+
+	@include helpers.placeholder
+		color: helpers.$neutrals4
+
 	&:focus
 		outline: none
-		border-color: $neutrals4
+		border-color: helpers.$neutrals4
 
 .textarea
 	height: auto

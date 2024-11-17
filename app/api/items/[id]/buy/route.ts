@@ -1,89 +1,69 @@
-import bs58 from "bs58";
-import { umi } from "@/app/libs/umi";
-import connection from "@/app/libs/connection";
+import prisma from "@/app/libs/prisma";
+import { AUCTION_HOUSE_ID } from "@/app/libs/config";
+import { getAuthUser } from "@/app/libs/authVerify";
 import { NextRequest, NextResponse } from "next/server";
-import { NftData } from "@/types/nft-types";
-import { publicKey, transactionBuilder, sol } from "@metaplex-foundation/umi";
-import { getAssetWithProof, transfer } from "@metaplex-foundation/mpl-bubblegum";
-import { addMemo, transferSol } from "@metaplex-foundation/mpl-toolbox";
-import { transferV1 } from "@metaplex-foundation/mpl-token-metadata";
-import { Transaction, SystemProgram, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 
-const handleTransferNft = async (nft: NftData, toPublicKey: string, ref: string, feeAmount?: number, feeToPublicKey?: string) => {
-  try {
-    const destination = publicKey(toPublicKey);
-
-    let builder = transactionBuilder();
-
-    const assetId = publicKey(nft.mint);
-    if (nft.isCompressed) {
-      const assetWithProof = await getAssetWithProof(umi, assetId);
-      const builder1 = transfer(umi, {
-        ...assetWithProof,
-        leafOwner: umi.identity,
-        newLeafOwner: destination,
-      });
-      builder = builder.add(builder1);
-    } else {
-      const builder1 = transferV1(umi, {
-        mint: assetId,
-        authority: umi.identity,
-        tokenOwner: umi.identity.publicKey,
-        destinationOwner: destination,
-        tokenStandard: nft.tokenStandard,
-      });
-      builder = builder.add(builder1);
-    }
-
-    if (feeAmount && feeAmount > 0 && feeToPublicKey) {
-      const feeDestination = publicKey(feeToPublicKey);
-      const builder2 = transferSol(umi, {
-        destination: feeDestination,
-        amount: sol(feeAmount),
-      });
-      builder = builder.add(builder2);
-    }
-
-    const builder3 = addMemo(umi, {
-      memo: ref,
-    });
-    builder = builder.add(builder3);
-
-    const transaction = await builder.buildAndSign(umi);
-
-    const serializedTransaction = umi.transactions.serialize(transaction);
-    const base58Transaction = bs58.encode(serializedTransaction);
-
-    const result = await builder.sendAndConfirm(umi);
-    const signature = bs58.encode(result.signature);
-    return signature;
-  } catch (err) {
-    console.log(err);
-    return null;
-  }
+type Context = {
+  params: Promise<{
+    id: string;
+  }>;
 };
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest, { params }: Context) {
   try {
-    const { publicKey } = await request.json();
+    const { id } = await params;
 
-    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    const auth = await getAuthUser(request);
+    if (!auth) {
+      return NextResponse.json({ message: "Unauthorized!" }, { status: 401 });
+    }
 
-    // Create a transaction
-    const transaction = new Transaction({ feePayer: new PublicKey(publicKey), blockhash, lastValidBlockHeight }).add(
-      SystemProgram.transfer({
-        fromPubkey: new PublicKey(publicKey),
-        toPubkey: new PublicKey("BS8GMUau2trACb5uCNKVpCZiZDoKYBHu5kJj6bNjtQ7h"),
-        lamports: 0.1 * LAMPORTS_PER_SOL, // amount in lamports (smallest unit)
-      })
-    );
+    const listing = await prisma.listing.findUnique({
+      where: {
+        id: id,
+      },
+    });
 
-    const serializedTransaction = transaction.serialize({ requireAllSignatures: false });
-    const base58Transaction = bs58.encode(serializedTransaction);
+    if (!listing) {
+      return NextResponse.json({ message: "Listing not found!" }, { status: 400 });
+    }
 
-    return NextResponse.json({ transaction: base58Transaction });
+    const today = new Date();
+    const prevmin = new Date(today);
+    prevmin.setTime(today.getTime() - 10 * 60 * 1000);
+
+    if (listing.status !== "LISTED" && !(listing.status === "SELLING" && listing.sellingAt && listing.sellingAt < prevmin)) {
+      return NextResponse.json({ message: "Item unavailable!" }, { status: 400 });
+    }
+
+    await prisma.listing.update({
+      where: {
+        id: listing.id,
+      },
+      data: {
+        status: "SELLING",
+        sellingAt: new Date(),
+      },
+    });
+
+    const ah = await prisma.auctionHouse.findUniqueOrThrow({
+      where: {
+        id: AUCTION_HOUSE_ID,
+      },
+    });
+
+    const feeAmount = (ah.sellerFeePercent / 100) * listing.price;
+
+    return NextResponse.json({
+      refId: listing.id,
+      treasuryMint: ah.treasuryMint,
+      itemPrice: listing.price,
+      treasuryAddress: ah.treasuryAddress,
+      feeAmount: feeAmount,
+      feeDestinationAddress: ah.feeDestinationAddress,
+    });
   } catch (error) {
     console.error("Error creating transaction:", error);
-    return NextResponse.json({ error: "Error creating transaction" }, { status: 500 });
+    return NextResponse.json({ message: "Error creating transaction!" }, { status: 500 });
   }
 }

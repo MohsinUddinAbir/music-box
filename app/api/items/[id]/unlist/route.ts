@@ -1,59 +1,51 @@
 import bs58 from "bs58";
-import { umi } from "@/app/libs/umi";
-import connection from "@/app/libs/connection";
+import prisma from "@/app/libs/prisma";
+import { umiAh } from "@/app/libs/umiAh";
 import { NextRequest, NextResponse } from "next/server";
 import { NftData } from "@/types/nft-types";
-import { publicKey, transactionBuilder, sol } from "@metaplex-foundation/umi";
-import { getAssetWithProof, transfer } from "@metaplex-foundation/mpl-bubblegum";
-import { addMemo, transferSol } from "@metaplex-foundation/mpl-toolbox";
+import { addMemo } from "@metaplex-foundation/mpl-toolbox";
 import { transferV1 } from "@metaplex-foundation/mpl-token-metadata";
-import { Transaction, SystemProgram, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
+import { prepareNftData, validateSignature } from "@/app/libs/nftHelper";
+import { getAssetWithProof, transfer } from "@metaplex-foundation/mpl-bubblegum";
+import { publicKey, transactionBuilder } from "@metaplex-foundation/umi";
 
-const handleTransferNft = async (nft: NftData, toPublicKey: string, ref: string, feeAmount?: number, feeToPublicKey?: string) => {
+type Context = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+const handleTransferNft = async (nft: NftData, toPublicKey: string, ref: string) => {
   try {
+    const umi = await umiAh();
+    if (!umi) throw new Error("Server setup problem!");
+
+    const assetId = publicKey(nft.mint);
+    const owner = publicKey(nft.owner);
     const destination = publicKey(toPublicKey);
 
     let builder = transactionBuilder();
-
-    const assetId = publicKey(nft.mint);
     if (nft.isCompressed) {
       const assetWithProof = await getAssetWithProof(umi, assetId);
       const builder1 = transfer(umi, {
         ...assetWithProof,
-        leafOwner: umi.identity,
+        leafOwner: owner,
         newLeafOwner: destination,
       });
       builder = builder.add(builder1);
     } else {
       const builder1 = transferV1(umi, {
         mint: assetId,
-        authority: umi.identity,
-        tokenOwner: umi.identity.publicKey,
+        tokenOwner: owner,
         destinationOwner: destination,
         tokenStandard: nft.tokenStandard,
       });
       builder = builder.add(builder1);
     }
-
-    if (feeAmount && feeAmount > 0 && feeToPublicKey) {
-      const feeDestination = publicKey(feeToPublicKey);
-      const builder2 = transferSol(umi, {
-        destination: feeDestination,
-        amount: sol(feeAmount),
-      });
-      builder = builder.add(builder2);
-    }
-
     const builder3 = addMemo(umi, {
       memo: ref,
     });
     builder = builder.add(builder3);
-
-    const transaction = await builder.buildAndSign(umi);
-
-    const serializedTransaction = umi.transactions.serialize(transaction);
-    const base58Transaction = bs58.encode(serializedTransaction);
-
     const result = await builder.sendAndConfirm(umi);
     const signature = bs58.encode(result.signature);
     return signature;
@@ -63,27 +55,101 @@ const handleTransferNft = async (nft: NftData, toPublicKey: string, ref: string,
   }
 };
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest, { params }: Context) {
   try {
-    const { publicKey } = await request.json();
+    const { id } = await params;
 
-    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    const umi = await umiAh();
+    if (!umi) throw new Error("Server setup problem!");
 
-    // Create a transaction
-    const transaction = new Transaction({ feePayer: new PublicKey(publicKey), blockhash, lastValidBlockHeight }).add(
-      SystemProgram.transfer({
-        fromPubkey: new PublicKey(publicKey),
-        toPubkey: new PublicKey("BS8GMUau2trACb5uCNKVpCZiZDoKYBHu5kJj6bNjtQ7h"),
-        lamports: 0.1 * LAMPORTS_PER_SOL, // amount in lamports (smallest unit)
-      })
-    );
+    const { message, signature } = await request.json();
 
-    const serializedTransaction = transaction.serialize({ requireAllSignatures: false });
-    const base58Transaction = bs58.encode(serializedTransaction);
+    if (!message || !signature) {
+      return NextResponse.json({ message: "Invalid request!" }, { status: 400 });
+    }
 
-    return NextResponse.json({ transaction: base58Transaction });
-  } catch (error) {
-    console.error("Error creating transaction:", error);
-    return NextResponse.json({ error: "Error creating transaction" }, { status: 500 });
+    const pubKey = await validateSignature(message, signature);
+    if (!pubKey) {
+      return NextResponse.json({ message: "Invalid request!" }, { status: 400 });
+    }
+
+    const listing = await prisma.listing.findUnique({
+      where: {
+        id: id,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            wallet: true,
+          },
+        },
+      },
+    });
+
+    if (!listing) {
+      return NextResponse.json({ message: "Listing not found!" }, { status: 404 });
+    }
+
+    if (listing.status === "LISTING") {
+      return NextResponse.json({ message: "Item not listed!" }, { status: 400 });
+    }
+
+    if (listing.status === "SELLING") {
+      return NextResponse.json({ message: "Item buying someone, Try again after a while!" }, { status: 400 });
+    }
+
+    if (listing.status === "SOLD") {
+      return NextResponse.json({ message: "Item already sold!" }, { status: 400 });
+    }
+
+    if (listing.status === "WITHDRAWN") {
+      return NextResponse.json({ message: "Item already withdrawn!" }, { status: 400 });
+    }
+
+    const assetId = publicKey(listing.mint);
+    const asset = await umi.rpc.getAsset(assetId);
+    if (!asset) throw new Error("Problem getting nft details!");
+    const nft = prepareNftData(asset);
+
+    await prisma.listing.update({
+      where: {
+        id: listing.id,
+      },
+      data: {
+        status: "WITHDRADING",
+        withdrawingAt: new Date(),
+      },
+    });
+
+    const returnSignature = await handleTransferNft(nft, listing.user.wallet, listing.id);
+    if (!returnSignature) {
+      await prisma.listing.update({
+        where: {
+          id: listing.id,
+        },
+        data: {
+          status: "LISTED",
+          withdrawingAt: null,
+        },
+      });
+      return NextResponse.json({ message: "Error sending transaction!" }, { status: 500 });
+    }
+
+    await prisma.listing.update({
+      where: {
+        id: listing.id,
+      },
+      data: {
+        status: "WITHDRAWN",
+        withdrawnAt: new Date(),
+        withdrawSignature: returnSignature,
+      },
+    });
+
+    return NextResponse.json({ message: "Item unlisted successfully!" });
+  } catch (err: any) {
+    console.error(err);
+    return NextResponse.json({ message: "Something went wrong!" }, { status: 500 });
   }
 }

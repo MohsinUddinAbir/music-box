@@ -19,24 +19,25 @@ enum EUserRoles {
 }
 
 model User {
-  id        String     @id @default(cuid())
-  name      String
-  wallet    String     @unique
-  username  String?    @unique
-  bio       String?    @db.Text()
-  links     Json?
-  banner    String?
-  avatar    String?
-  level     Int        @default(0)
-  points    Int        @default(0)
-  role      EUserRoles @default(USER)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id         String     @id @default(cuid())
+  name       String
+  wallet     String     @unique
+  username   String?    @unique
+  bio        String?    @db.Text()
+  links      Json?
+  banner     String?
+  avatar     String?
+  level      Int        @default(0)
+  points     Int        @default(0)
+  role       EUserRoles @default(USER)
+  merkleTree String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
 
   twitter  Twitter?
   discord  Discord?
-  listings Listing[]
   offers   Offer[]
+  listings Listing[]
 }
 
 model Twitter {
@@ -76,17 +77,18 @@ model Discord {
 }
 
 model AuctionHouse {
-  id                            String   @id @default(cuid())
-  treasuryMint                  String   @default("So11111111111111111111111111111111111111112")
-  sellerFeePercent              Float
-  auctionHouseTreasury          String
-  auctionHouseFeeAccount        String
-  feeWithdrawalDestination      String
-  treasuryWithdrawalDestination String
-  requireSignOff                Boolean  @default(true)
-  canChangeSalePrice            Boolean  @default(true)
-  createdAt                     DateTime @default(now())
-  updatedAt                     DateTime @updatedAt
+  id                    String   @id @default(cuid())
+  treasuryMint          String   @default("So11111111111111111111111111111111111111112")
+  treasuryPK            String
+  treasuryAddress       String
+  feeAccountPK          String
+  feeAccountAddress     String
+  sellerFeePercent      Float
+  feeDestinationAddress String
+  requireSignOff        Boolean  @default(true)
+  canChangeSalePrice    Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   listings Listing[]
 }
@@ -98,17 +100,19 @@ enum ListingStatus {
   SOLD
   WITHDRADING
   WITHDRAWN
+  COMPLETED
 }
 
 model Listing {
   id                String        @id @default(cuid())
   ahId              String
   userId            String
+  buyerWallet       String?
   mint              String
   name              String
   image             String
   price             Float
-  category          String
+  category          String?
   collectionName    String?
   status            ListingStatus @default(LISTING)
   listingAt         DateTime      @default(now())
@@ -117,9 +121,11 @@ model Listing {
   soldAt            DateTime?
   withdrawingAt     DateTime?
   withdrawnAt       DateTime?
+  completedAt       DateTime?
   listSignature     String?
   soldSignature     String?
   withdrawSignature String?
+  completeSignature String?
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   auctionHouse AuctionHouse @relation(fields: [ahId], references: [id], onDelete: Cascade)

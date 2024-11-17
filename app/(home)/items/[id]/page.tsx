@@ -2,6 +2,22 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { NftData } from "@/types/nft-types";
 import ItemDetails from "../../components/Item/ItemDetails";
+import { MarketplaceConfig } from "@/types/base-types";
+
+const getConfig = async (): Promise<MarketplaceConfig | null> => {
+  try {
+    const response = await fetch(`${process.env.NEXT_BASE_URL}/api/marketplace/config`, {
+      cache: "no-cache",
+    });
+    if (!response.ok) {
+      throw new Error("Something went wrong!");
+    }
+    const config = await response.json();
+    return config;
+  } catch (error) {
+    return null;
+  }
+};
 
 const getItem = async (id: string): Promise<NftData | null> => {
   try {
@@ -28,9 +44,10 @@ type Context = {
 
 export default async function ItemPage({ params }: Context) {
   const { id } = await params;
+  const config = await getConfig();
   const nft = await getItem(id);
 
   if (!nft) notFound();
 
-  return <ItemDetails nft={nft} />;
+  return <>{config && <ItemDetails config={config} nft={nft} />}</>;
 }

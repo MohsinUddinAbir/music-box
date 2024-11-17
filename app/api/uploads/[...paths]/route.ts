@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import mime from "mime";
+import mime from "mime-types";
 
 type FileTypes = ".jpg" | ".jpeg" | ".png" | ".gif";
 
@@ -12,11 +12,13 @@ type Content = {
 };
 
 export async function GET(request: NextRequest, context: Content) {
-  const { paths } = await context.params;
-  const filePath = path.resolve(`./public/uploads/${paths.join("/")}`);
   try {
+    const { paths } = await context.params;
+    const filePath = path.resolve(`./public/uploads/${paths.join("/")}`);
+    console.log(filePath);
+
     if (fs.existsSync(filePath)) {
-      const contentType = mime.getType(filePath) || "application/octet-stream";
+      const contentType = mime.contentType(filePath) || "application/octet-stream";
       const fileBuffer = fs.readFileSync(filePath);
 
       return new NextResponse(fileBuffer, {

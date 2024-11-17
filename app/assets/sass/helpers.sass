@@ -21,74 +21,6 @@ $neutrals6: #E6E8EC
 $neutrals7: #F4F5F6
 $neutrals8: #FCFCFD
 
-// media queries
-=w
-  @media only screen and (max-width: "1419px")
-    @content
-=x
-  @media only screen and (max-width: "1339px")
-    @content
-=d
-  @media only screen and (max-width: "1179px")
-    @content
-=t
-  @media only screen and (max-width: "1023px")
-    @content
-=m
-  @media only screen and (max-width: "767px")
-    @content
-=a
-  @media only screen and (max-width: "639px")
-    @content
-=s
-  @media only screen and (max-width: "474px")
-    @content
-
-=_w
-  @media only screen and (min-width: "1420px")
-    @content
-=_x
-  @media only screen and (min-width: "1340px")
-    @content
-=_d
-  @media only screen and (min-width: "1180px")
-    @content
-=_t
-  @media only screen and (min-width: "1024px")
-    @content
-=_m
-  @media only screen and (min-width: "768px")
-    @content
-=_a
-  @media only screen and (min-width: "640px")
-    @content
-=_s
-  @media only screen and (min-width: "475px")
-    @content
-
-// media query width
-=sw-max($width)
-  @media only screen and (max-width: $width+ "px")
-    @content
-
-=sw-min($width)
-  @media only screen and (min-width: $width+ "px")
-    @content
-
-// theme
-=dark
-  @at-root :global(.dark) &
-    @content
-
-=dark-common
-  @at-root .dark &
-    @content
-
-// placeholder
-=placeholder
-  &::placeholder
-    @content
-
 // fonts
 %dm-sans
   font-family: 'DM Sans', sans-serif
@@ -158,3 +90,71 @@ $neutrals8: #FCFCFD
   font-size: 14px
   line-height: calc(16/14)
   font-weight: 700
+
+// media queries
+@mixin w
+  @media only screen and (max-width: "1419px")
+    @content
+@mixin x
+  @media only screen and (max-width: "1339px")
+    @content
+@mixin d
+  @media only screen and (max-width: "1179px")
+    @content
+@mixin t
+  @media only screen and (max-width: "1023px")
+    @content
+@mixin m
+  @media only screen and (max-width: "767px")
+    @content
+@mixin a
+  @media only screen and (max-width: "639px")
+    @content
+@mixin s
+  @media only screen and (max-width: "474px")
+    @content
+
+@mixin _w
+  @media only screen and (min-width: "1420px")
+    @content
+@mixin _x
+  @media only screen and (min-width: "1340px")
+    @content
+@mixin _d
+  @media only screen and (min-width: "1180px")
+    @content
+@mixin _t
+  @media only screen and (min-width: "1024px")
+    @content
+@mixin _m
+  @media only screen and (min-width: "768px")
+    @content
+@mixin _a
+  @media only screen and (min-width: "640px")
+    @content
+@mixin _s
+  @media only screen and (min-width: "475px")
+    @content
+
+// media query width
+@mixin sw-max($width)
+  @media only screen and (max-width: $width+ "px")
+    @content
+
+@mixin sw-min($width)
+  @media only screen and (min-width: $width+ "px")
+    @content
+
+// theme
+@mixin dark
+  @at-root :global(.dark) &
+    @content
+
+@mixin dark-common
+  @at-root .dark &
+    @content
+
+// placeholder
+@mixin placeholder
+  &::placeholder
+    @content

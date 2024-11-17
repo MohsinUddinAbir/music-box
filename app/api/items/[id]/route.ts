@@ -24,8 +24,24 @@ export async function GET(request: NextRequest, { params }: Context) {
           mint: nft.mint,
           status: { in: ["LISTED", "SELLING", "WITHDRADING"] },
         },
+
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              wallet: true,
+              avatar: true,
+            },
+          },
+        },
       });
+
       nft.listing = listing;
+
+      if (listing) {
+        nft.owner = listing.user.wallet;
+      }
 
       if (nft.collection) {
         const collectionId = publicKey(nft.collection);

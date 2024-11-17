@@ -74,19 +74,28 @@ export async function GET(request: NextRequest) {
           },
         ],
       },
+      orderBy: orderBy,
       skip: skip,
       take: take,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            wallet: true,
+            avatar: true,
+          },
+        },
+      },
     });
 
     const listingIds = listings.map((listing) => listing.mint);
-    let takeLeft = take;
 
-    const assets: DasApiAsset[] = [];
+    let assets: DasApiAsset[] = [];
     if (listingIds.length > 0) {
       const listdAssets = await getAssetBatch(listingIds);
       if (listdAssets.length > 0) {
-        takeLeft = take - listdAssets.length;
-        assets.concat(listdAssets);
+        assets = listdAssets;
       }
     }
 
@@ -98,6 +107,10 @@ export async function GET(request: NextRequest) {
     for (let nft of nfts) {
       const listing = listings.find((list) => list.mint === nft.mint);
       nft.listing = listing;
+
+      if (listing) {
+        nft.owner = listing.user.wallet;
+      }
 
       const collection = collections.find((coll) => coll.mint === nft.collection);
       if (collection) {

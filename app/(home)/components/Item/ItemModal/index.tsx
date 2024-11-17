@@ -2,23 +2,26 @@
 
 import _ from "lodash";
 import { useEffect, useState } from "react";
+import BuyModal from "../BuyModal";
+import ListModal from "../ListModal";
+import UnlistModal from "../UnlistModal";
+import useFetchData from "@/app/hooks/useFetchData";
 import DisplayImage from "@/app/components/Common/DisplayImage";
 import { truncateString } from "@/app/utils/helpers";
 import { NftData } from "@/types/nft-types";
-import useFetchData from "@/app/hooks/useFetchData";
 import { FiExternalLink, FiRefreshCw, FiX } from "react-icons/fi";
 import { TokenStandard } from "@metaplex-foundation/mpl-token-metadata";
-import ListModal from "../ListModal";
-import UnlistModal from "../UnlistModal";
-import BuyModal from "../BuyModal";
 import { useSession } from "next-auth/react";
+import { MarketplaceConfig } from "@/types/base-types";
 
 type Props = {
   n: NftData;
+  config: MarketplaceConfig;
   handleClose: () => void;
+  handleReloadCall: () => void;
 };
 
-const ItemModal = ({ n, handleClose }: Props) => {
+const ItemModal = ({ n, config, handleClose, handleReloadCall }: Props) => {
   const { data: session } = useSession();
   const { data: nft, fetchData: fetchNft, isLoading: isLoadingNft } = useFetchData<NftData>(n);
   const [buying, setBuying] = useState<NftData | null>(null);
@@ -44,6 +47,12 @@ const ItemModal = ({ n, handleClose }: Props) => {
 
   const handleReloadNft = () => {
     fetchNft(`/api/items/${n.mint}`);
+    handleReloadCall();
+  };
+
+  const handleReloadItem = () => {
+    handleReloadNft();
+    handleReloadCall();
   };
 
   useEffect(() => {
@@ -222,9 +231,9 @@ const ItemModal = ({ n, handleClose }: Props) => {
           </div>
         </div>
       </div>
-      {buying && <BuyModal nft={buying} handleClose={() => setBuying(null)} />}
-      {listing && <ListModal nft={listing} handleClose={() => setListing(null)} />}
-      {unlisting && <UnlistModal nft={unlisting} handleClose={() => setUnisting(null)} />}
+      {buying && <BuyModal config={config} nft={buying} handleClose={() => setBuying(null)} handleBought={handleReloadItem} />}
+      {listing && <ListModal config={config} nft={listing} handleClose={() => setListing(null)} handleListed={handleReloadItem} />}
+      {unlisting && <UnlistModal config={config} nft={unlisting} handleClose={() => setUnisting(null)} handleUnlisted={handleReloadItem} />}
     </div>
   );
 };

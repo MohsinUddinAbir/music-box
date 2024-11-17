@@ -2,6 +2,22 @@ import { IUser } from "@prisma/client";
 import Profile from "../../components/Profile";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { MarketplaceConfig } from "@/types/base-types";
+
+const getConfig = async (): Promise<MarketplaceConfig | null> => {
+  try {
+    const response = await fetch(`${process.env.NEXT_BASE_URL}/api/marketplace/config`, {
+      cache: "no-cache",
+    });
+    if (!response.ok) {
+      throw new Error("Something went wrong!");
+    }
+    const config = await response.json();
+    return config;
+  } catch (error) {
+    return null;
+  }
+};
 
 const getUser = async (wa: string): Promise<IUser | null> => {
   try {
@@ -28,9 +44,10 @@ type Context = {
 
 export default async function ProfilePage({ params }: Context) {
   const { wa } = await params;
+  const config = await getConfig();
   const user = await getUser(wa);
 
   if (!user) notFound();
 
-  return <Profile user={user} />;
+  return <>{config && <Profile config={config} user={user} />}</>;
 }

@@ -3,14 +3,15 @@ import toast from "react-hot-toast";
 import { Session } from "next-auth";
 import { useSession } from "next-auth/react";
 import { FiCamera } from "react-icons/fi";
+import Modal from "@/app/components/Common/Modal";
 import TextInput from "@/app/components/Common/TextInput";
-import ImageApp from "@/app/components/Common/ImageApp";
 import authService from "@/app/services/AuthService";
 import { getErrorResponseMessage } from "@/app/utils/helpers";
+import DisplayImage from "@/app/components/Common/DisplayImage";
 
 type PageProps = {
   session: Session;
-  handleClose: React.Dispatch<React.SetStateAction<any>>;
+  handleClose: () => void;
   handleUpdated: () => void;
 };
 
@@ -90,13 +91,17 @@ const EditProfile = ({ session, handleClose, handleUpdated }: PageProps) => {
   );
 
   return (
-    <div>
+    <Modal visible={true} handleClose={handleClose} outerClassName="!bg-gray-900">
       <div className="font-semibold text-2xl">Edit Details</div>
       <form onSubmit={handleUpdateUser}>
         <div className="mt-4">
           <div className="relative h-36">
             <div className="absolute top-0 left-0 right-0 rounded-lg h-28 w-full bg-slate-500">
-              {bannerSrc && <ImageApp className="absolute top-0 w-full h-full rounded-lg overflow-hidden" alt="Preview" src={bannerSrc} objectFit="banner" />}
+              {bannerSrc && (
+                <div className="absolute top-0 w-full h-full rounded-lg overflow-hidden relative">
+                  <DisplayImage className="object-cover" src={bannerSrc} alt="" fill />
+                </div>
+              )}
               <label
                 htmlFor="banner-file"
                 className="absolute top-0 w-full h-full rounded-lg flex items-center opacity-0 hover:opacity-100 justify-center cursor-pointer backdrop-blur-0 hover:backdrop-blur-sm"
@@ -106,7 +111,11 @@ const EditProfile = ({ session, handleClose, handleUpdated }: PageProps) => {
               </label>
             </div>
             <div className="absolute left-4 bottom-0 rounded-full w-24 h-24 bg-gray-700">
-              {avatarSrc && <ImageApp className="absolute top-0 w-full h-full rounded-full overflow-hidden" alt="Preview" src={avatarSrc} objectFit="banner" />}
+              {avatarSrc && (
+                <div className="absolute top-0 w-full h-full rounded-full overflow-hidden relative">
+                  <DisplayImage className="object-cover" src={avatarSrc} alt="" fill />
+                </div>
+              )}
               <label
                 htmlFor="avatar-file"
                 className="absolute top-0 w-full h-full rounded-full opacity-0 hover:opacity-100 flex items-center justify-center cursor-pointer backdrop-blur-0 hover:backdrop-blur-sm"
@@ -132,7 +141,7 @@ const EditProfile = ({ session, handleClose, handleUpdated }: PageProps) => {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 };
 

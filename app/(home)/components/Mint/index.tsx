@@ -16,10 +16,11 @@ import { amountToNumber, createGenericFileFromBrowserFile, GenericFile, publicKe
 import { DigitalCollectionData } from "@/types/nft-types";
 import DisplayImage from "@/app/components/Common/DisplayImage";
 import { JsonMetadata } from "@metaplex-foundation/mpl-token-metadata";
-import { mintToCollectionV1 } from "@metaplex-foundation/mpl-bubblegum";
+import { mintToCollectionV1, fetchTreeConfigFromSeeds } from "@metaplex-foundation/mpl-bubblegum";
 import CreateCollection from "./CreateCollection";
-import { useSession } from "next-auth/react";
 import { MarketplaceConfig } from "@/types/base-types";
+import CreateMerkleTree from "./CreateMerkleTree";
+import { IUser } from "@prisma/client";
 
 type CreateNftData = {
   name: string;
@@ -36,16 +37,17 @@ type CreateNftData = {
 
 type Props = {
   config: MarketplaceConfig;
+  user: IUser;
 };
 
-const MintNft = ({ config }: Props) => {
+const MintNft = ({ config, user }: Props) => {
   const umi = useUmi();
-  const { data: session } = useSession();
   const { push: navigate } = useRouter();
   const [loading, setLoading] = useState(false);
   const [itemType, setItemType] = useState<"audio" | "video">("audio");
   const [activeTab, setActiveTab] = useState(0);
   const [detailsTab, setDetailsTab] = useState(0);
+  const [storageCost, setStorateCost] = useState(0);
 
   const [name, setName] = useState<string>("");
   const [desc, setDesc] = useState<string>("");
@@ -57,7 +59,8 @@ const MintNft = ({ config }: Props) => {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [properties, setProperties] = useState<Array<{ key: string; value: string }>>([]);
   const [collection, setCollection] = useState<DigitalCollectionData | null>(null);
-  const [storageCost, setStorateCost] = useState(0);
+  const [checkingCapacity, setCheckingCapacity] = useState(true);
+  const [merkleTreeAddress, setMerkleTreeAddress] = useState<string | null>(user.merkleTree);
 
   const handleUploadImage = (ev: React.ChangeEvent<HTMLInputElement>) => {
     const file = ev.target.files?.[0];
@@ -257,6 +260,11 @@ const MintNft = ({ config }: Props) => {
 
   const handleMintNft = async () => {
     try {
+      if (!merkleTreeAddress) {
+        toast.error("Merkle tree address not loaded, Please try again reloading the page!");
+        return;
+      }
+
       if (!collection) {
         toast.error("Collection is required!");
         return;
@@ -327,7 +335,7 @@ const MintNft = ({ config }: Props) => {
       console.log(jsonUrl);
 
       const leafOwner = umi.identity.publicKey;
-      const merkleTree = publicKey(config.merkleTree);
+      const merkleTree = publicKey(merkleTreeAddress);
       const collectionMint = publicKey(collection.mint);
 
       const response = await mintToCollectionV1(umi, {
@@ -362,7 +370,7 @@ const MintNft = ({ config }: Props) => {
       setLoading(false);
       setActiveTab(0);
       resetCreateNftData();
-      navigate(`/u/${session?.user.wallet}`);
+      navigate(`/u/${user.wallet}`);
     } catch (err) {
       console.log(err);
       setLoading(false);
@@ -370,441 +378,472 @@ const MintNft = ({ config }: Props) => {
     }
   };
 
+  const checkMerkleTreeCapacity = useCallback(
+    async (merkleTreeAddress: string) => {
+      const merkleTree = publicKey(merkleTreeAddress);
+      const treeConfig = await fetchTreeConfigFromSeeds(umi, { merkleTree });
+      if (treeConfig.totalMintCapacity > treeConfig.numMinted) {
+        setMerkleTreeAddress(merkleTreeAddress);
+      } else {
+        setMerkleTreeAddress(null);
+      }
+      setCheckingCapacity(false);
+    },
+    [umi]
+  );
+
   useEffect(() => {
     if (activeTab == 2) {
       getStorageCost();
     }
   }, [activeTab, getStorageCost]);
 
+  useEffect(() => {
+    if (user.merkleTree) {
+      checkMerkleTreeCapacity(user.merkleTree);
+    }
+  }, [user, checkMerkleTreeCapacity]);
+
   return (
     <>
-      {session ? (
-        <div className="max-w-screen-xl mx-auto my-16 p-4">
+      {!checkingCapacity ? (
+        <div className="max-w-screen-xl mx-auto my-10 p-4">
           <div className="text-4xl font-bold">Mint Music/Video NFT</div>
 
-          <div className="mt-5">
-            <div className="nav mb-3 w-full py-1 overflow-y-auto border-b border-gray-600">
-              <div className="flex gap-2">
-                <button
-                  className={classNames("font-semibold rounded-full px-4 py-2", {
-                    "bg-white text-gray-900": activeTab === 0,
-                  })}
-                  onClick={() => handleGoCollectionPage()}
-                >
-                  Collection
-                </button>
-
-                <button
-                  className={classNames("font-semibold rounded-full px-4 py-2", {
-                    "bg-white text-gray-900": activeTab === 1,
-                  })}
-                  onClick={() => handleGoDetailsPage()}
-                >
-                  Details
-                </button>
-
-                <button
-                  className={classNames("font-semibold rounded-full px-4 py-2", {
-                    "bg-white text-gray-900": activeTab === 2,
-                  })}
-                  onClick={() => handleGoPreviewPage()}
-                >
-                  Preview
-                </button>
-              </div>
-            </div>
-
-            {activeTab === 0 && <CreateCollection user={session.user} collection={collection} setCollection={setCollection} handleGoNextPage={handleGoDetailsPage} />}
-
-            {activeTab === 1 && (
-              <div>
-                <div className="border-b border-solid border-gray-600 pb-5 mb-10">
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div>
-                      <div className="mt-6 flex justify-center">
-                        <div className="w-96 shadow-lg rounded-xl bg-gray-800">
-                          {image && imageSrc ? (
-                            <div className="w-full h-96 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
-                              <button
-                                onClick={() => setImage(null)}
-                                className="z-30 absolute top-1 right-1 text-base text-red-600 cursor-pointer flex bg-gray-50/60 border-2 border-red-600 rounded-full p-1 shadow-lg"
-                              >
-                                <FiX size={20} fontWeight={800} />
-                              </button>
-                              <div className="w-full h-full relative">
-                                <DisplayImage className="w-full h-full object-contain" src={imageSrc} alt="" fill />
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="w-full h-96 p-2 rounded-xl border border-gray-600 bg-gray-900">
-                              <label
-                                htmlFor="image_input"
-                                className="w-full h-full flex flex-col items-center justify-center rounded-lg overflow-hidden relative cursor-pointer bg-gray-800 hover:bg-gray-700"
-                                onDrop={handleDropImage}
-                                onDragOver={(event) => event.preventDefault()}
-                              >
-                                <input id="image_input" className="hidden" type="file" accept="image/*" onChange={handleUploadImage} />
-                                <div className="text-center text-sm text-gray-500">
-                                  <FiFilePlus size="24" />
-                                </div>
-                                <div className="mt-3 font-semibold">Upload Display Image</div>
-                                <div className="mt-1 text-sm font-thin text-gray-400">Drag or choose your file to upload</div>{" "}
-                                <div className="mt-3 text-center text-sm text-gray-500">JPEG, PNG, GIF. Max 2MB.</div>
-                              </label>
-                            </div>
-                          )}
-
-                          <div className="p-4">
-                            <div className="mb-1 text-lg font-semibold">{name}</div>
-                            <div className="mb-1 text-sm text-gray-400">{desc}</div>
-                            <div className="mb-2 text-sm font-thin text-gray-500">{link}</div>
-                            <div className="text-sm font-thin text-gray-300">Royalities: {royality}%</div>
-
-                            {properties.length > 0 && (
-                              <div>
-                                <div className="mt-3 text-sm font-semibold">Properties</div>
-                                <div className="mt-2 grid grid-cols-2 gap-3">
-                                  {properties.map((property, index) => (
-                                    <div key={index}>
-                                      <div className="font-medium text-gray-200">{_.truncate(property.value.toString(), { length: 20 })}</div>
-                                      <div className="font-thin text-sm text-gray-400">{_.truncate(property.key.toString(), { length: 20 })}</div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-6">
-                      <div className="text-xl font-semibold">Create NFT</div>
-                      <div className="mt-2">Nft will be created as Compressed NFT (CNFT).</div>
-
-                      <div className="mt-6 overflow-y-auto">
-                        <div className="w-full mb-3 py-1 font-semibold border-b border-gray-600">Select Category</div>
-                        <div className="flex gap-2">
-                          <button
-                            className={classNames("font-semibold rounded-xl px-4 py-2 bg-gray-700 text-gray-200 border-2 flex items-center gap-2", {
-                              "border-transparent": itemType !== "audio",
-                              "border-green-600": itemType === "audio",
-                            })}
-                            onClick={() => handleChangeCategory("audio")}
-                          >
-                            <PiMusicNote size={20} /> Audio
-                          </button>
-                          <button
-                            className={classNames("font-semibold rounded-xl px-4 py-2 bg-gray-700 text-gray-200 border-2 flex items-center gap-2", {
-                              "border-transparent": itemType !== "video",
-                              "border-green-600": itemType === "video",
-                            })}
-                            onClick={() => handleChangeCategory("video")}
-                          >
-                            <AiOutlineVideoCamera size={20} /> Video
-                          </button>
-                        </div>
-
-                        {itemType === "audio" && (
-                          <div className="mt-4">
-                            <div className="mb-2 font-semibold text-gray-200">Audio File (Required)</div>
-
-                            <div>
-                              {file && fileSrc ? (
-                                <div className="w-full h-20 p-3 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
-                                  <button
-                                    onClick={() => setFile(null)}
-                                    className="z-30 absolute top-1 right-1 text-base text-red-600 cursor-pointer flex bg-gray-50/60 border-2 border-red-600 rounded-full p-1 shadow-lg"
-                                  >
-                                    <FiX size={20} fontWeight={800} />
-                                  </button>
-                                  <div className="w-full h-full flex items-center">
-                                    {file.type.startsWith("audio") ? <audio src={fileSrc} controls className="w-full object-contain"></audio> : null}
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className="w-full h-20 p-2 rounded-xl border border-gray-600 bg-gray-900">
-                                  <label
-                                    htmlFor="file_input"
-                                    className="w-full h-full flex items-center pl-3 rounded-lg overflow-hidden relative cursor-pointer bg-gray-800 hover:bg-gray-700"
-                                    onDrop={handleDropFile}
-                                    onDragOver={(event) => event.preventDefault()}
-                                  >
-                                    <input id="file_input" className="hidden" type="file" accept=".mp3" onChange={handleUploadFile} />
-                                    <div className="flex items-center">
-                                      <div className="text-center text-sm text-gray-500 w-12 h-12 flex items-center justify-center rounded-lg border border-gray-600 mr-3">
-                                        <FiFilePlus size="24" />
-                                      </div>
-                                      <div>
-                                        <div className="mt-1 text-sm font-thin text-gray-400">Drag or choose your file to upload</div>{" "}
-                                        <div className="mt-1 text-sm text-gray-500">MP3. Max 200MB.</div>
-                                      </div>
-                                    </div>
-                                  </label>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {itemType === "video" && (
-                          <div className="mt-4">
-                            <div className="mb-2 font-semibold text-gray-200">Video File (Required)</div>
-
-                            <div>
-                              {file && fileSrc ? (
-                                <div className="w-full h-80 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
-                                  <button
-                                    onClick={() => setFile(null)}
-                                    className="z-30 absolute top-1 right-1 text-base text-red-600 cursor-pointer flex bg-gray-50/60 border-2 border-red-600 rounded-full p-1 shadow-lg"
-                                  >
-                                    <FiX size={20} fontWeight={800} />
-                                  </button>
-                                  <div className="w-full h-full flex items-center">
-                                    {file.type.startsWith("video") ? <video src={fileSrc} controls className="w-full h-full object-contain"></video> : null}
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className="w-full h-20 p-2 rounded-xl border border-gray-600 bg-gray-900">
-                                  <label
-                                    htmlFor="file_input"
-                                    className="w-full h-full flex items-center pl-3 rounded-lg overflow-hidden relative cursor-pointer bg-gray-800 hover:bg-gray-700"
-                                    onDrop={handleDropFile}
-                                    onDragOver={(event) => event.preventDefault()}
-                                  >
-                                    <input id="file_input" className="hidden" type="file" accept=".mp4" onChange={handleUploadFile} />
-                                    <div className="flex items-center">
-                                      <div className="text-center text-sm text-gray-500 w-12 h-12 flex items-center justify-center rounded-lg border border-gray-600 mr-3">
-                                        <FiFilePlus size="24" />
-                                      </div>
-                                      <div>
-                                        <div className="mt-1 text-sm font-thin text-gray-400">Drag or choose your file to upload</div>{" "}
-                                        <div className="mt-1 text-sm text-gray-500">MP4. Max 200MB.</div>
-                                      </div>
-                                    </div>
-                                  </label>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="mt-6 nav mb-3 w-full py-1 overflow-y-auto border-b border-gray-600">
-                        <div className="flex gap-2">
-                          {["Basics", "Properties"].map((item, index) => (
-                            <button
-                              className={classNames("font-semibold rounded-full px-4 py-2", {
-                                "bg-white text-gray-900": index === detailsTab,
-                              })}
-                              onClick={() => setDetailsTab(index)}
-                              key={index}
-                            >
-                              {item}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {detailsTab === 0 && (
-                        <div>
-                          <div className="mt-4">
-                            <div className="mb-2 font-semibold text-gray-200">Name (Required)</div>
-                            <TextInput type="text" placeholder="Enter name" value={name} onChange={(ev) => setName(ev.target.value)} required />
-                          </div>
-
-                          <div className="mt-4">
-                            <div className="mb-2 font-semibold text-gray-200">Description</div>
-                            <TextInput multiline placeholder="Enter description" value={desc} onChange={(ev) => setDesc(ev.target.value)} />
-                          </div>
-
-                          <div className="mt-4">
-                            <div className="mb-2 font-semibold text-gray-200">Link</div>
-                            <TextInput type="url" placeholder="Enter the website or link to your project" value={link} onChange={(ev) => setLink(ev.target.value)} />
-                          </div>
-
-                          <div className="mt-4">
-                            <div className="mb-2 font-semibold text-gray-200">Secondary Sales Royalties (Required)</div>
-                            <TextInput
-                              required
-                              type="number"
-                              min={0}
-                              max={100}
-                              step={0.5}
-                              value={royality}
-                              placeholder="Enter the website or link to your project"
-                              onChange={handleSetRoyality}
-                            />
-                            <div className="mt-2 text-sm font-thin text-gray-500">The percentage of future sales that will be sent to the creators of this NFT.</div>
-                          </div>
-                        </div>
-                      )}
-
-                      {detailsTab === 1 && (
-                        <div>
-                          {properties.map((property, index) => (
-                            <div key={index} className="mt-4 flex items-end justify-between gap-4">
-                              <TextInput
-                                className="w-full"
-                                label="Key"
-                                type="text"
-                                placeholder="Enter key"
-                                value={property.key}
-                                onChange={(ev) => handleUpdateProperty(index, ev.target.value, property.value)}
-                                required
-                              />
-                              <TextInput
-                                className="w-full"
-                                label="Value"
-                                type="text"
-                                placeholder="Enter value"
-                                value={property.value}
-                                onChange={(ev) => handleUpdateProperty(index, property.key, ev.target.value)}
-                                required
-                              />
-
-                              <button className={"font-semibold rounded-lg px-4 py-2 bg-gray-600 text-red-600 h-[48px]"} onClick={() => handleDeleteProperty(index)}>
-                                <FiTrash size={16} />
-                              </button>
-                            </div>
-                          ))}
-
-                          <div className="mt-6 text-center">
-                            <button className={"font-semibold rounded-full px-4 py-2 bg-white text-gray-900"} onClick={() => handleAddProperty()}>
-                              Add Property
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+          {!merkleTreeAddress ? (
+            <div className="mt-5">
+              <div className="nav mb-3 w-full py-1 overflow-y-auto border-b border-gray-600">
+                <div className="flex gap-2">
+                  <button className={classNames("font-semibold rounded-full px-4 py-2 bg-white text-gray-900")}>Create Merkle Tree</button>
                 </div>
+              </div>
+              <CreateMerkleTree user={user} handleGoNextPage={() => {}} />
+            </div>
+          ) : (
+            <div className="mt-5">
+              <div className="nav mb-3 w-full py-1 overflow-y-auto border-b border-gray-600">
+                <div className="flex gap-2">
+                  <button
+                    className={classNames("font-semibold rounded-full px-4 py-2", {
+                      "bg-white text-gray-900": activeTab === 0,
+                    })}
+                    onClick={() => handleGoCollectionPage()}
+                  >
+                    Collection
+                  </button>
 
-                <div className="flex items-center justify-between">
-                  <div></div>
-                  <button onClick={() => handleGoPreviewPage()} type="submit" className={"button"}>
-                    <span className="mr-2">Continue</span>
-                    <FiChevronRight />
+                  <button
+                    className={classNames("font-semibold rounded-full px-4 py-2", {
+                      "bg-white text-gray-900": activeTab === 1,
+                    })}
+                    onClick={() => handleGoDetailsPage()}
+                  >
+                    Details
+                  </button>
+
+                  <button
+                    className={classNames("font-semibold rounded-full px-4 py-2", {
+                      "bg-white text-gray-900": activeTab === 2,
+                    })}
+                    onClick={() => handleGoPreviewPage()}
+                  >
+                    Preview
                   </button>
                 </div>
               </div>
-            )}
 
-            {activeTab === 2 && (
-              <div>
-                <div className="border-b border-solid border-gray-600 pb-5 mb-10">
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="mt-6 flex justify-center">
-                      {image && imageSrc ? (
-                        <div className="w-96">
-                          <div className="mb-2 font-semibold text-gray-200">Display Image</div>
+              {activeTab === 0 && <CreateCollection config={config} user={user} collection={collection} setCollection={setCollection} handleGoNextPage={handleGoDetailsPage} />}
 
-                          <div className="w-full h-96 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative shadow-lg rounded-xl">
-                            <div className="w-full h-full relative">
-                              <DisplayImage className="w-full h-full object-contain" src={imageSrc} alt="" fill />
+              {activeTab === 1 && (
+                <div>
+                  <div className="border-b border-solid border-gray-600 pb-5 mb-10">
+                    <div className="my-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div>
+                        <div className="flex justify-center">
+                          <div className="w-96 shadow-lg rounded-xl bg-gray-800">
+                            {image && imageSrc ? (
+                              <div className="w-full h-96 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
+                                <button
+                                  onClick={() => setImage(null)}
+                                  className="z-30 absolute top-1 right-1 text-base text-red-600 cursor-pointer flex bg-gray-50/60 border-2 border-red-600 rounded-full p-1 shadow-lg"
+                                >
+                                  <FiX size={20} fontWeight={800} />
+                                </button>
+                                <div className="w-full h-full relative">
+                                  <DisplayImage className="w-full h-full object-contain" src={imageSrc} alt="" fill />
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="w-full h-96 p-2 rounded-xl border border-gray-600 bg-gray-900">
+                                <label
+                                  htmlFor="image_input"
+                                  className="w-full h-full flex flex-col items-center justify-center rounded-lg overflow-hidden relative cursor-pointer bg-gray-800 hover:bg-gray-700"
+                                  onDrop={handleDropImage}
+                                  onDragOver={(event) => event.preventDefault()}
+                                >
+                                  <input id="image_input" className="hidden" type="file" accept="image/*" onChange={handleUploadImage} />
+                                  <div className="text-center text-sm text-gray-500">
+                                    <FiFilePlus size="24" />
+                                  </div>
+                                  <div className="mt-3 font-semibold">Upload Display Image</div>
+                                  <div className="mt-1 text-sm font-thin text-gray-400">Drag or choose your file to upload</div>{" "}
+                                  <div className="mt-3 text-center text-sm text-gray-500">JPEG, PNG, GIF. Max 2MB.</div>
+                                </label>
+                              </div>
+                            )}
+
+                            <div className="p-4">
+                              <div className="mb-1 text-lg font-semibold">{name}</div>
+                              <div className="mb-1 text-sm text-gray-400">{desc}</div>
+                              <div className="mb-2 text-sm font-thin text-gray-500">{link}</div>
+                              <div className="text-sm font-thin text-gray-300">Royalities: {royality}%</div>
+
+                              {properties.length > 0 && (
+                                <div>
+                                  <div className="mt-3 text-sm font-semibold">Properties</div>
+                                  <div className="mt-2 grid grid-cols-2 gap-3">
+                                    {properties.map((property, index) => (
+                                      <div key={index}>
+                                        <div className="font-medium text-gray-200">{_.truncate(property.value.toString(), { length: 20 })}</div>
+                                        <div className="font-thin text-sm text-gray-400">{_.truncate(property.key.toString(), { length: 20 })}</div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-xl font-semibold">Create NFT</div>
+                        <div className="mt-2">Enter details of the NFT.</div>
+
+                        <div className="mt-6 overflow-y-auto">
+                          <div className="w-full mb-3 py-1 font-semibold border-b border-gray-600">Select Category</div>
+                          <div className="flex gap-2">
+                            <button
+                              className={classNames("font-semibold rounded-xl px-4 py-2 bg-gray-700 text-gray-200 border-2 flex items-center gap-2", {
+                                "border-transparent": itemType !== "audio",
+                                "border-green-600": itemType === "audio",
+                              })}
+                              onClick={() => handleChangeCategory("audio")}
+                            >
+                              <PiMusicNote size={20} /> Audio
+                            </button>
+                            <button
+                              className={classNames("font-semibold rounded-xl px-4 py-2 bg-gray-700 text-gray-200 border-2 flex items-center gap-2", {
+                                "border-transparent": itemType !== "video",
+                                "border-green-600": itemType === "video",
+                              })}
+                              onClick={() => handleChangeCategory("video")}
+                            >
+                              <AiOutlineVideoCamera size={20} /> Video
+                            </button>
                           </div>
 
                           {itemType === "audio" && (
-                            <div className="w-full mt-4">
-                              <div className="mb-2 font-semibold text-gray-200">Audio File</div>
+                            <div className="mt-4">
+                              <div className="mb-2 font-semibold text-gray-200">Audio File (Required)</div>
 
                               <div>
                                 {file && fileSrc ? (
                                   <div className="w-full h-20 p-3 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
+                                    <button
+                                      onClick={() => setFile(null)}
+                                      className="z-30 absolute top-1 right-1 text-base text-red-600 cursor-pointer flex bg-gray-50/60 border-2 border-red-600 rounded-full p-1 shadow-lg"
+                                    >
+                                      <FiX size={20} fontWeight={800} />
+                                    </button>
                                     <div className="w-full h-full flex items-center">
                                       {file.type.startsWith("audio") ? <audio src={fileSrc} controls className="w-full object-contain"></audio> : null}
                                     </div>
                                   </div>
-                                ) : null}
+                                ) : (
+                                  <div className="w-full h-20 p-2 rounded-xl border border-gray-600 bg-gray-900">
+                                    <label
+                                      htmlFor="file_input"
+                                      className="w-full h-full flex items-center pl-3 rounded-lg overflow-hidden relative cursor-pointer bg-gray-800 hover:bg-gray-700"
+                                      onDrop={handleDropFile}
+                                      onDragOver={(event) => event.preventDefault()}
+                                    >
+                                      <input id="file_input" className="hidden" type="file" accept=".mp3" onChange={handleUploadFile} />
+                                      <div className="flex items-center">
+                                        <div className="text-center text-sm text-gray-500 w-12 h-12 flex items-center justify-center rounded-lg border border-gray-600 mr-3">
+                                          <FiFilePlus size="24" />
+                                        </div>
+                                        <div>
+                                          <div className="mt-1 text-sm font-thin text-gray-400">Drag or choose your file to upload</div>{" "}
+                                          <div className="mt-1 text-sm text-gray-500">MP3. Max 200MB.</div>
+                                        </div>
+                                      </div>
+                                    </label>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           )}
 
                           {itemType === "video" && (
-                            <div className="w-full mt-4">
-                              <div className="mb-2 font-semibold text-gray-200">Video File</div>
+                            <div className="mt-4">
+                              <div className="mb-2 font-semibold text-gray-200">Video File (Required)</div>
 
                               <div>
                                 {file && fileSrc ? (
-                                  <div className="w-full h-72 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
+                                  <div className="w-full h-80 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
+                                    <button
+                                      onClick={() => setFile(null)}
+                                      className="z-30 absolute top-1 right-1 text-base text-red-600 cursor-pointer flex bg-gray-50/60 border-2 border-red-600 rounded-full p-1 shadow-lg"
+                                    >
+                                      <FiX size={20} fontWeight={800} />
+                                    </button>
                                     <div className="w-full h-full flex items-center">
                                       {file.type.startsWith("video") ? <video src={fileSrc} controls className="w-full h-full object-contain"></video> : null}
                                     </div>
                                   </div>
-                                ) : null}
+                                ) : (
+                                  <div className="w-full h-20 p-2 rounded-xl border border-gray-600 bg-gray-900">
+                                    <label
+                                      htmlFor="file_input"
+                                      className="w-full h-full flex items-center pl-3 rounded-lg overflow-hidden relative cursor-pointer bg-gray-800 hover:bg-gray-700"
+                                      onDrop={handleDropFile}
+                                      onDragOver={(event) => event.preventDefault()}
+                                    >
+                                      <input id="file_input" className="hidden" type="file" accept=".mp4" onChange={handleUploadFile} />
+                                      <div className="flex items-center">
+                                        <div className="text-center text-sm text-gray-500 w-12 h-12 flex items-center justify-center rounded-lg border border-gray-600 mr-3">
+                                          <FiFilePlus size="24" />
+                                        </div>
+                                        <div>
+                                          <div className="mt-1 text-sm font-thin text-gray-400">Drag or choose your file to upload</div>{" "}
+                                          <div className="mt-1 text-sm text-gray-500">MP4. Max 200MB.</div>
+                                        </div>
+                                      </div>
+                                    </label>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           )}
+                        </div>
 
-                          <div className="w-full mt-4">
-                            <div className="font-semibold text-red-300">Total Storage Cost: {storageCost} SOL</div>
+                        <div className="mt-6 nav mb-3 w-full py-1 overflow-y-auto border-b border-gray-600">
+                          <div className="flex gap-2">
+                            {["Basics", "Properties"].map((item, index) => (
+                              <button
+                                className={classNames("font-semibold rounded-full px-4 py-2", {
+                                  "bg-white text-gray-900": index === detailsTab,
+                                })}
+                                onClick={() => setDetailsTab(index)}
+                                key={index}
+                              >
+                                {item}
+                              </button>
+                            ))}
                           </div>
                         </div>
-                      ) : null}
-                    </div>
 
-                    <div className="mt-6">
-                      <div className="text-xl font-semibold">Review</div>
-                      <div className="mt-3">
-                        Please review the details of your NFT before creating it. You will be asked to confirm a transaction in your wallet and pay fees to create the NFT on the
-                        Solana blockchain.
-                      </div>
-                      {collection ? (
-                        <div className="mt-6">
-                          {/* <div className="text-sm font-semibold">Collection</div> */}
-                          <div className="mt-2 flex gap-4">
-                            <div className="w-20 h-20 rounded-xl bg-gray-800 border border-gray-600 shadow overflow-hidden">
-                              <div className="w-full h-full relative overflow-hidden">
-                                {collection.image && <DisplayImage className="w-full h-full object-contain" src={collection.image} alt="" fill />}
+                        {detailsTab === 0 && (
+                          <div>
+                            <div className="mt-4">
+                              <div className="mb-2 font-semibold text-gray-200">Name (Required)</div>
+                              <TextInput type="text" placeholder="Enter name" value={name} onChange={(ev) => setName(ev.target.value)} required />
+                            </div>
+
+                            <div className="mt-4">
+                              <div className="mb-2 font-semibold text-gray-200">Description</div>
+                              <TextInput multiline placeholder="Enter description" value={desc} onChange={(ev) => setDesc(ev.target.value)} />
+                            </div>
+
+                            <div className="mt-4">
+                              <div className="mb-2 font-semibold text-gray-200">Link</div>
+                              <TextInput type="url" placeholder="Enter the website or link to your project" value={link} onChange={(ev) => setLink(ev.target.value)} />
+                            </div>
+
+                            <div className="mt-4">
+                              <div className="mb-2 font-semibold text-gray-200">Secondary Sales Royalties (Required)</div>
+                              <TextInput
+                                required
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={0.5}
+                                value={royality}
+                                placeholder="Enter the website or link to your project"
+                                onChange={handleSetRoyality}
+                              />
+                              <div className="mt-2 text-sm font-thin text-gray-500">The percentage of future sales that will be sent to the creators of this NFT.</div>
+                            </div>
+                          </div>
+                        )}
+
+                        {detailsTab === 1 && (
+                          <div>
+                            {properties.map((property, index) => (
+                              <div key={index} className="mt-4 flex items-end justify-between gap-4">
+                                <TextInput
+                                  className="w-full"
+                                  label="Key"
+                                  type="text"
+                                  placeholder="Enter key"
+                                  value={property.key}
+                                  onChange={(ev) => handleUpdateProperty(index, ev.target.value, property.value)}
+                                  required
+                                />
+                                <TextInput
+                                  className="w-full"
+                                  label="Value"
+                                  type="text"
+                                  placeholder="Enter value"
+                                  value={property.value}
+                                  onChange={(ev) => handleUpdateProperty(index, property.key, ev.target.value)}
+                                  required
+                                />
+
+                                <button className={"font-semibold rounded-lg px-4 py-2 bg-gray-600 text-red-600 h-[48px]"} onClick={() => handleDeleteProperty(index)}>
+                                  <FiTrash size={16} />
+                                </button>
                               </div>
-                            </div>
-                            <div>
-                              <div className="mb-1 text-base font-semibold text-gray-200">{collection.name}</div>
-                              <div className="mb-1 text-sm font-thin text-gray-400">{collection.description}</div>
-                            </div>
-                          </div>
-                        </div>
-                      ) : null}
+                            ))}
 
-                      <div className="mt-6">
-                        <div className="text-lg font-semibold">{name}</div>
-                        <div className="mt-1 text-sm text-gray-400">{desc}</div>
-                        <div className="mt-1 text-sm font-thin text-gray-500">{link}</div>
-                        <div className="mt-3 text-sm font-thin text-gray-300">Royalities: {royality}%</div>
-
-                        {properties.length > 0 && (
-                          <div className="mt-4">
-                            <div className="text-sm font-semibold">Properties</div>
-                            <div className="mt-2 grid grid-cols-3 gap-3">
-                              {properties.map((property, index) => (
-                                <div key={index}>
-                                  <div className="font-medium text-gray-200">{_.truncate(property.value.toString(), { length: 20 })}</div>
-                                  <div className="font-thin text-sm text-gray-400">{_.truncate(property.key.toString(), { length: 20 })}</div>
-                                </div>
-                              ))}
+                            <div className="mt-6 text-center">
+                              <button className={"font-semibold rounded-full px-4 py-2 bg-white text-gray-900"} onClick={() => handleAddProperty()}>
+                                Add Property
+                              </button>
                             </div>
                           </div>
                         )}
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between">
-                  <div></div>
-                  <button onClick={() => handleMintNft()} disabled={loading} className={"button self-end disabled:bg-gray-600"}>
-                    <span className="mr-2">Create</span>
-                    <FiChevronRight />
-                  </button>
+                  <div className="flex items-center justify-between">
+                    <div></div>
+                    <button onClick={() => handleGoPreviewPage()} type="submit" className={"button"}>
+                      <span className="mr-2">Continue</span>
+                      <FiChevronRight />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+
+              {activeTab === 2 && (
+                <div>
+                  <div className="border-b border-solid border-gray-600 pb-5 mb-10">
+                    <div className="my-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="flex justify-center">
+                        {image && imageSrc ? (
+                          <div className="w-96">
+                            <div className="mb-2 font-semibold text-gray-200">Display Image</div>
+
+                            <div className="w-full h-96 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative shadow-lg rounded-xl">
+                              <div className="w-full h-full relative">
+                                <DisplayImage className="w-full h-full object-contain" src={imageSrc} alt="" fill />
+                              </div>
+                            </div>
+
+                            {itemType === "audio" && (
+                              <div className="w-full mt-4">
+                                <div className="mb-2 font-semibold text-gray-200">Audio File</div>
+
+                                <div>
+                                  {file && fileSrc ? (
+                                    <div className="w-full h-20 p-3 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
+                                      <div className="w-full h-full flex items-center">
+                                        {file.type.startsWith("audio") ? <audio src={fileSrc} controls className="w-full object-contain"></audio> : null}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </div>
+                            )}
+
+                            {itemType === "video" && (
+                              <div className="w-full mt-4">
+                                <div className="mb-2 font-semibold text-gray-200">Video File</div>
+
+                                <div>
+                                  {file && fileSrc ? (
+                                    <div className="w-full h-72 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
+                                      <div className="w-full h-full flex items-center">
+                                        {file.type.startsWith("video") ? <video src={fileSrc} controls className="w-full h-full object-contain"></video> : null}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="w-full mt-4">
+                              <div className="font-semibold text-red-300">Total Storage Cost: {storageCost} SOL</div>
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div>
+                        <div className="text-xl font-semibold">Review</div>
+                        <div className="mt-3">
+                          Please review the details of your NFT before creating it. You will be asked to confirm a transaction in your wallet and pay fees to create the NFT on the
+                          Solana blockchain.
+                        </div>
+                        {collection ? (
+                          <div className="mt-6">
+                            {/* <div className="text-sm font-semibold">Collection</div> */}
+                            <div className="mt-2 flex gap-4">
+                              <div className="w-20 h-20 rounded-xl bg-gray-800 border border-gray-600 shadow overflow-hidden">
+                                <div className="w-full h-full relative overflow-hidden">
+                                  {collection.image && <DisplayImage className="w-full h-full object-contain" src={collection.image} alt="" fill />}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="mb-1 text-base font-semibold text-gray-200">{collection.name}</div>
+                                <div className="mb-1 text-sm font-thin text-gray-400">{collection.description}</div>
+                              </div>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="mt-6">
+                          <div className="text-lg font-semibold">{name}</div>
+                          <div className="mt-1 text-sm text-gray-400">{desc}</div>
+                          <div className="mt-1 text-sm font-thin text-gray-500">{link}</div>
+                          <div className="mt-3 text-sm font-thin text-gray-300">Royalities: {royality}%</div>
+
+                          {properties.length > 0 && (
+                            <div className="mt-4">
+                              <div className="text-sm font-semibold">Properties</div>
+                              <div className="mt-2 grid grid-cols-3 gap-3">
+                                {properties.map((property, index) => (
+                                  <div key={index}>
+                                    <div className="font-medium text-gray-200">{_.truncate(property.value.toString(), { length: 20 })}</div>
+                                    <div className="font-thin text-sm text-gray-400">{_.truncate(property.key.toString(), { length: 20 })}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div></div>
+                    <button onClick={() => handleMintNft()} disabled={loading} className={"button self-end disabled:bg-gray-600"}>
+                      <span className="mr-2">Create</span>
+                      <FiChevronRight />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="max-w-screen-xl mx-auto my-16 p-4">
-          <div className="text-lg text-center text-yellow-500">Please connect your wallet!</div>
+        <div className="max-w-screen-xl mx-auto my-10 p-4">
+          <div className="text-lg text-center text-yellow-500">Loading...</div>
         </div>
       )}
     </>

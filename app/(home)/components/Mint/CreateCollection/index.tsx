@@ -14,7 +14,9 @@ import useFetchData from "@/app/hooks/useFetchData";
 import { DigitalCollectionData } from "@/types/nft-types";
 import DisplayImage from "@/app/components/Common/DisplayImage";
 import { JsonMetadata, createV1 } from "@metaplex-foundation/mpl-token-metadata";
-import { amountToNumber, createGenericFileFromBrowserFile, generateSigner, percentAmount } from "@metaplex-foundation/umi";
+import { amountToNumber, createGenericFileFromBrowserFile, generateSigner, percentAmount, publicKey, sol } from "@metaplex-foundation/umi";
+import { MarketplaceConfig } from "@/types/base-types";
+import { transferSol } from "@metaplex-foundation/mpl-toolbox";
 
 type CreateCollectionData = {
   collName: string;
@@ -24,12 +26,13 @@ type CreateCollectionData = {
 
 type Props = {
   user: IUser;
+  config: MarketplaceConfig;
   collection: DigitalCollectionData | null;
   setCollection: React.Dispatch<React.SetStateAction<DigitalCollectionData | null>>;
   handleGoNextPage: () => void;
 };
 
-const CreateCollection = ({ user: u, collection, setCollection, handleGoNextPage }: Props) => {
+const CreateCollection = ({ user: u, config, collection, setCollection, handleGoNextPage }: Props) => {
   const umi = useUmi();
   const [loading, setLoading] = useState(false);
   const [storageCost, setStorateCost] = useState(0);
@@ -143,14 +146,23 @@ const CreateCollection = ({ user: u, collection, setCollection, handleGoNextPage
       console.log(jsonUrl);
 
       const collectionId = generateSigner(umi);
-      const response = await createV1(umi, {
+      let builder = createV1(umi, {
         authority: umi.identity,
         mint: collectionId,
         name: collName,
         uri: jsonUrl,
         isCollection: true,
         sellerFeeBasisPoints: percentAmount(0),
-      }).sendAndConfirm(umi);
+      });
+
+      if (config.collectionCreationFee > 0) {
+        builder = transferSol(umi, {
+          amount: sol(config.collectionCreationFee),
+          destination: publicKey(config.feeDestinationAddress),
+        });
+      }
+
+      const response = await builder.sendAndConfirm(umi);
 
       const signature = bs58.encode(response.signature);
       console.log(signature);
@@ -186,8 +198,8 @@ const CreateCollection = ({ user: u, collection, setCollection, handleGoNextPage
   return (
     <div>
       <div className="border-b border-solid border-gray-600 pb-5 mb-10">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="mt-6 flex justify-center">
+        <div className="my-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="flex justify-center">
             <div>
               <div className="shadow-lg rounded-xl bg-gray-800">
                 {collection ? (
@@ -210,9 +222,12 @@ const CreateCollection = ({ user: u, collection, setCollection, handleGoNextPage
             </div>
           </div>
 
-          <div className="mt-6">
+          <div>
             <div className="text-xl font-semibold">Create collection NFT</div>
-            <div className="mt-2">Creating a collection NFT is required to ensure your NFTs are easily searchable and grouped together in wallets and marketplaces.</div>
+            <div className="mt-2">
+              Creating a collection NFT is required to ensure your NFTs are easily searchable and grouped together in wallets and marketplaces. {config.collectionCreationFee} SOL
+              fees will be charged.
+            </div>
 
             <div className="mt-6 nav mb-3 w-full py-1 overflow-y-auto border-b border-gray-600">
               <div className="flex gap-2">

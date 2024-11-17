@@ -29,6 +29,7 @@ export async function GET(request: NextRequest, { params }: Context) {
           name: walletAddress,
           wallet: walletAddress,
           username: null,
+          merkleTree: null,
           bio: "",
           links: "",
           level: 0,

@@ -4,6 +4,8 @@ export interface IPaginate<T> {
 }
 
 export type MarketplaceConfig = {
-  merkleTree: string;
-  vaultAddress: string;
+  treasuryAddress: string;
+  feeDestinationAddress: string;
+  sellerFeePercent: number;
+  collectionCreationFee: number;
 };

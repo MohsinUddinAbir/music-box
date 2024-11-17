@@ -5,13 +5,13 @@ import { FiX } from "react-icons/fi";
 import styles from "./Modal.module.sass";
 
 type PageProps = {
+  containerClassName?: string;
+  outerClassName?: string;
   children: React.ReactNode;
   visible?: boolean;
-  setVisible?: Dispatch<SetStateAction<boolean>>;
   disabled?: boolean;
   closeBtn?: boolean;
-  outerClassName?: string;
-  containerClassName?: string;
+  handleClose?: () => void;
 };
 
 function listenForOutsideClicks(
@@ -34,20 +34,20 @@ function listenForOutsideClicks(
   };
 }
 
-const Modal = ({ children, visible = false, disabled = false, closeBtn = true, outerClassName, containerClassName, setVisible = () => {} }: PageProps) => {
+const Modal = ({ children, visible = false, disabled = false, closeBtn = true, outerClassName, containerClassName, handleClose = () => {} }: PageProps) => {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [listening, setListening] = useState(false);
 
   const escFunction = useCallback(
     (ev: KeyboardEvent) => {
       if (ev.code === "27") {
-        setVisible(false);
+        handleClose();
       }
     },
-    [setVisible]
+    [handleClose]
   );
 
-  useEffect(() => listenForOutsideClicks(listening, setListening, menuRef, setVisible), []);
+  useEffect(() => listenForOutsideClicks(listening, setListening, menuRef, handleClose), []);
 
   useEffect(() => {
     if (typeof window === "object" && !disabled) {
@@ -65,7 +65,7 @@ const Modal = ({ children, visible = false, disabled = false, closeBtn = true, o
             <div ref={menuRef} className={cn(styles.container, containerClassName)}>
               {children}
               {closeBtn && (
-                <button className={cn(styles.close)} onClick={() => setVisible(false)}>
+                <button className={cn(styles.close)} onClick={() => handleClose()}>
                   <FiX size={20} />
                 </button>
               )}

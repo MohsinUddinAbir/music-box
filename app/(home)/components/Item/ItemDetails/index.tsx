@@ -10,12 +10,14 @@ import { useSession } from "next-auth/react";
 import BuyModal from "../BuyModal";
 import ListModal from "../ListModal";
 import UnlistModal from "../UnlistModal";
+import { MarketplaceConfig } from "@/types/base-types";
 
 type Props = {
+  config: MarketplaceConfig;
   nft: NftData;
 };
 
-const ItemDetails = ({ nft }: Props) => {
+const ItemDetails = ({ config, nft }: Props) => {
   const { data: session } = useSession();
   const [buying, setBuying] = useState<NftData | null>(null);
   const [listing, setListing] = useState<NftData | null>(null);
@@ -39,7 +41,7 @@ const ItemDetails = ({ nft }: Props) => {
   };
 
   return (
-    <div className="max-w-screen-xl mx-auto px-4 py-10">
+    <div className="max-w-screen-xl mx-auto my-10 px-4">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="w-full">
           <div>
@@ -188,9 +190,10 @@ const ItemDetails = ({ nft }: Props) => {
           </div>
         </div>
       </div>
-      {buying && <BuyModal nft={buying} handleClose={() => setBuying(null)} />}
-      {listing && <ListModal nft={listing} handleClose={() => setListing(null)} />}
-      {unlisting && <UnlistModal nft={unlisting} handleClose={() => setUnisting(null)} />}
+
+      {buying && <BuyModal config={config} nft={buying} handleClose={() => setBuying(null)} handleBought={location.reload} />}
+      {listing && <ListModal config={config} nft={listing} handleClose={() => setListing(null)} handleListed={location.reload} />}
+      {unlisting && <UnlistModal config={config} nft={unlisting} handleClose={() => setUnisting(null)} handleUnlisted={location.reload} />}
     </div>
   );
 };

@@ -1,9 +1,10 @@
-import axios from "axios";
+import axios, { CreateAxiosDefaults } from "axios";
 
 const baseURL = process.env.NEXT_BASE_URL || process.env.NEXT_PUBLIC_BASE_URL;
 
 const ApiClient = () => {
-  const defaultOptions = {
+  const defaultOptions: CreateAxiosDefaults = {
+    withCredentials: true,
     baseURL: baseURL + "/api",
     headers: {
       "Content-Type": "application/json",
