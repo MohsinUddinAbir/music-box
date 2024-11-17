@@ -8,7 +8,7 @@ interface JWTWithUser extends JWT {
 
 export { default } from "next-auth/middleware";
 
-const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
+const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3001";
 
 export const config = {
   matcher: ["/profile", "/mint", "/dashboard/:path*"],
