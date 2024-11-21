@@ -1,3 +1,4 @@
+import type { Umi } from "@metaplex-foundation/umi";
 import { createUmi } from "@metaplex-foundation/umi-bundle-defaults";
 import { walletAdapterIdentity } from "@metaplex-foundation/umi-signer-wallet-adapters";
 import { dasApi } from "@metaplex-foundation/digital-asset-standard-api";
@@ -5,8 +6,8 @@ import { mplCore } from "@metaplex-foundation/mpl-core";
 import { mplTokenMetadata } from "@metaplex-foundation/mpl-token-metadata";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { ReactNode } from "react";
-import type { Umi } from "@metaplex-foundation/umi";
 import { createContext, useContext } from "react";
+import { irysUploader } from "@metaplex-foundation/umi-uploader-irys";
 import { mplBubblegum } from "@metaplex-foundation/mpl-bubblegum";
 
 type UmiContext = {
@@ -36,6 +37,7 @@ export const AppUmiProvider = ({ children }: { children: ReactNode }) => {
   umi.use(walletAdapterIdentity(wallet));
   umi.use(mplCore());
   umi.use(dasApi());
+  umi.use(irysUploader());
   umi.use(mplTokenMetadata());
   umi.use(mplBubblegum());
 

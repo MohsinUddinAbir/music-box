@@ -174,8 +174,8 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       resetCreateCollectionData();
     } catch (err) {
       console.log(err);
-      setLoading(false);
       toast.error("Error creating new Collection!");
+      setLoading(false);
     }
   };
 

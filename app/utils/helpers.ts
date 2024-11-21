@@ -1,5 +1,6 @@
 // import { clusterApiUrl } from '@solana/web3.js'
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
+import { clusterApiUrl } from "@solana/web3.js";
 
 const getHeliusNetwork = (network: WalletAdapterNetwork) => {
   switch (network) {
@@ -16,7 +17,7 @@ export const getEndpoint = (adapterNetwork: WalletAdapterNetwork, heliusApiKey: 
   const solnet = Object.values(WalletAdapterNetwork).includes(adapterNetwork) ? adapterNetwork : WalletAdapterNetwork.Mainnet;
   const network = getHeliusNetwork(solnet);
   const endpoint = `https://${network}.helius-rpc.com/?api-key=${heliusApiKey}`;
-  // const endpoint = clusterApiUrl(solnet)
+  // const endpoint = clusterApiUrl(solnet);
   return endpoint;
 };
 
