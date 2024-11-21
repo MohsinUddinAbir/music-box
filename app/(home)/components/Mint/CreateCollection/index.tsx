@@ -162,7 +162,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
         });
       }
 
-      const response = await builder.sendAndConfirm(umi);
+      const response = await builder.sendAndConfirm(umi, { send: { commitment: "finalized" } });
 
       const signature = bs58.encode(response.signature);
       console.log(signature);
@@ -180,13 +180,18 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
   };
 
   const getStorageCost = useCallback(async () => {
-    if (collImage) {
-      const genericImage = await createGenericFileFromBrowserFile(collImage);
-      const price = await umi.uploader.getUploadPrice([genericImage]);
-      const totalCost = amountToNumber(price);
-      console.log(totalCost);
-      setStorateCost(totalCost);
-    } else {
+    try {
+      if (collImage) {
+        const genericImage = await createGenericFileFromBrowserFile(collImage);
+        const price = await umi.uploader.getUploadPrice([genericImage]);
+        const totalCost = amountToNumber(price);
+        console.log(totalCost);
+        setStorateCost(totalCost);
+      } else {
+        setStorateCost(0);
+      }
+    } catch (err) {
+      console.log(err);
       setStorateCost(0);
     }
   }, [umi, collImage]);

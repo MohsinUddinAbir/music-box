@@ -20,7 +20,6 @@ import { mintToCollectionV1, fetchTreeConfigFromSeeds } from "@metaplex-foundati
 import CreateCollection from "./CreateCollection";
 import { MarketplaceConfig } from "@/types/base-types";
 import CreateMerkleTree from "./CreateMerkleTree";
-import { IUser } from "@prisma/client";
 import { useSession } from "next-auth/react";
 
 type CreateNftData = {
@@ -231,19 +230,24 @@ const MintNft = ({ config }: Props) => {
   };
 
   const getStorageCost = useCallback(async () => {
-    const files: GenericFile[] = [];
-    if (image) {
-      const genericImage = await createGenericFileFromBrowserFile(image);
-      files.push(genericImage);
+    try {
+      const files: GenericFile[] = [];
+      if (image) {
+        const genericImage = await createGenericFileFromBrowserFile(image);
+        files.push(genericImage);
+      }
+      if (file) {
+        const genericFile = await createGenericFileFromBrowserFile(file);
+        files.push(genericFile);
+      }
+      if (files.length === 0) return 0;
+      const price = await umi.uploader.getUploadPrice(files);
+      const totalCost = amountToNumber(price);
+      setStorateCost(totalCost);
+    } catch (err) {
+      console.log(err);
+      setStorateCost(0);
     }
-    if (file) {
-      const genericFile = await createGenericFileFromBrowserFile(file);
-      files.push(genericFile);
-    }
-    if (files.length === 0) return 0;
-    const price = await umi.uploader.getUploadPrice(files);
-    const totalCost = amountToNumber(price);
-    setStorateCost(totalCost);
   }, [umi, file, image]);
 
   const resetCreateNftData = () => {
@@ -386,14 +390,21 @@ const MintNft = ({ config }: Props) => {
 
   const checkMerkleTreeCapacity = useCallback(
     async (merkleTreeAddress: string) => {
-      const merkleTree = publicKey(merkleTreeAddress);
-      const treeConfig = await fetchTreeConfigFromSeeds(umi, { merkleTree });
-      if (treeConfig.totalMintCapacity > treeConfig.numMinted) {
-        setMerkleTreeAddress(merkleTreeAddress);
-      } else {
+      try {
+        const merkleTree = publicKey(merkleTreeAddress);
+        const treeConfig = await fetchTreeConfigFromSeeds(umi, { merkleTree });
+        if (treeConfig.totalMintCapacity > treeConfig.numMinted) {
+          setMerkleTreeAddress(merkleTreeAddress);
+          setCheckingCapacity(false);
+        } else {
+          setMerkleTreeAddress(null);
+          setCheckingCapacity(false);
+        }
+      } catch (err) {
+        console.log(err);
         setMerkleTreeAddress(null);
+        setCheckingCapacity(false);
       }
-      setCheckingCapacity(false);
     },
     [umi]
   );
