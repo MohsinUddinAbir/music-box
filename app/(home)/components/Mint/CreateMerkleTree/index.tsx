@@ -13,6 +13,7 @@ import Dropdown from "@/app/components/Common/Dropdown";
 import authService from "@/app/services/AuthService";
 import { getErrorResponseMessage } from "@/app/utils/helpers";
 import { useSession } from "next-auth/react";
+import LoaderTx from "@/app/components/Common/LoaderTx";
 
 type Props = {
   user: IUser;
@@ -51,6 +52,7 @@ const CreateMerkleTree = ({ user, handleGoNextPage }: Props) => {
   const { data: session, update: updateSession } = useSession();
   const umi = useUmi();
   const [loading, setLoading] = useState(false);
+  const [loadingTx, setLoadingTx] = useState(false);
   const [treeOption, setTreeOption] = useState(treeOptions[0].maxNumberOfCnfts);
 
   const handleCreateMerkleTree = async () => {
@@ -58,6 +60,7 @@ const CreateMerkleTree = ({ user, handleGoNextPage }: Props) => {
       const option = treeOptions.find((opt) => opt.maxNumberOfCnfts === treeOption);
       if (!option) return;
       setLoading(true);
+      setLoadingTx(true);
 
       const merkleTree = generateSigner(umi);
       const builder = await createTree(umi, {
@@ -71,29 +74,33 @@ const CreateMerkleTree = ({ user, handleGoNextPage }: Props) => {
       console.log(signature);
 
       authService
-        .updateMerkleTree({ merkleTree: merkleTree.publicKey.toString() })
+        .updateMerkleTree({ id: merkleTree.publicKey.toString() })
         .then((res) => {
-          const { user } = res.data;
+          const { user, message } = res.data;
           setLoading(false);
+          setLoadingTx(false);
           updateSession({ ...session, user: user });
-          // toast.success(message);
-          toast.success("Merkle Tree created successfully");
+          toast.success(message);
         })
         .catch((err) => {
           console.error(err);
           setLoading(false);
+          setLoadingTx(false);
           const message = getErrorResponseMessage(err);
           toast.error(message);
         });
     } catch (err) {
       console.log(err);
       setLoading(false);
+      setLoadingTx(false);
       toast.error("Error creating Merkle Tree!");
     }
   };
 
   return (
     <div>
+      {loadingTx && <LoaderTx />}
+
       <div className="border-b border-solid border-gray-600 mb-6">
         <div className="my-10 grid grid-cols-1 lg:grid-cols-2 gap-0 lg:gap-6">
           <div></div>

@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { validateAccount } from "@/app/libs/nftHelper";
 
 type UpdateFields = {
-  merkleTree: string;
+  id: string;
 };
 
 export async function POST(request: NextRequest) {
@@ -14,9 +14,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "Unauthorized!" }, { status: 401 });
     }
 
-    const { merkleTree } = (await request.json()) as UpdateFields;
+    const { id } = (await request.json()) as UpdateFields;
 
-    const isValid = validateAccount(merkleTree);
+    const isValid = validateAccount(id);
     if (!isValid) {
       return NextResponse.json({ message: "Invalid data!" }, { status: 422 });
     }
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
         id: auth.id,
       },
       data: {
-        merkleTree,
+        merkleTree: id,
       },
       include: {
         twitter: true,
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ user: user, message: "Update success!" });
+    return NextResponse.json({ user: user, message: "Merkle Tree created successfully!" });
   } catch (err) {
     console.error(err);
     return NextResponse.json({ message: "Something went wrong!" }, { status: 500 });

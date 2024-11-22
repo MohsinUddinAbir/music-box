@@ -1,9 +1,12 @@
 import { IUser } from "@prisma/client";
 import ApiClient from "./ApiClient";
+import { CollectionData } from "@/types/nft-types";
 
 type UpdateFields = FormData;
 
 type UpdateResponse = { user: IUser; message: string };
+
+type UpdateCollectionResponse = { collection: CollectionData; message: string };
 
 class AuthService {
   async getUser() {
@@ -18,8 +21,12 @@ class AuthService {
     });
   }
 
-  async updateMerkleTree(data: { merkleTree: string }) {
+  async updateMerkleTree(data: { id: string }) {
     return ApiClient.post<UpdateResponse>(`/user/update-merkle-tree`, data);
+  }
+
+  async updateNewCollection(data: { id: string }) {
+    return ApiClient.post<UpdateCollectionResponse>(`/user/update-new-collection`, data);
   }
 
   async disconnectTwitter() {

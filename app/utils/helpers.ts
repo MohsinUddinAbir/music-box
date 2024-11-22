@@ -1,6 +1,18 @@
 // import { clusterApiUrl } from '@solana/web3.js'
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
 import { clusterApiUrl } from "@solana/web3.js";
+import { WebUploader } from "@irys/web-upload";
+import { WebSolana } from "@irys/web-upload-solana";
+
+export const getIrysUploader = async (wallet: any) => {
+  try {
+    const irysUploader = await WebUploader(WebSolana).withProvider(wallet);
+    return irysUploader;
+  } catch (error) {
+    console.error("Error connecting to Irys:", error);
+    throw new Error("Error connecting to Irys");
+  }
+};
 
 const getHeliusNetwork = (network: WalletAdapterNetwork) => {
   switch (network) {

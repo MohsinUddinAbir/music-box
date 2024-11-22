@@ -9,11 +9,11 @@ import toast from "react-hot-toast";
 import TextInput from "@/app/components/Common/TextInput";
 import useUmi from "@/app/hooks/useUmi";
 import { useRouter } from "next/navigation";
+import { publicKey } from "@metaplex-foundation/umi";
 import { FiChevronRight, FiFilePlus, FiTrash, FiX } from "react-icons/fi";
 import { PiMusicNote } from "react-icons/pi";
 import { AiOutlineVideoCamera } from "react-icons/ai";
-import { amountToNumber, createGenericFileFromBrowserFile, GenericFile, publicKey } from "@metaplex-foundation/umi";
-import { DigitalCollectionData } from "@/types/nft-types";
+import { CollectionData } from "@/types/nft-types";
 import DisplayImage from "@/app/components/Common/DisplayImage";
 import { JsonMetadata } from "@metaplex-foundation/mpl-token-metadata";
 import { mintToCollectionV1, fetchTreeConfigFromSeeds } from "@metaplex-foundation/mpl-bubblegum";
@@ -21,6 +21,9 @@ import CreateCollection from "./CreateCollection";
 import { MarketplaceConfig } from "@/types/base-types";
 import CreateMerkleTree from "./CreateMerkleTree";
 import { useSession } from "next-auth/react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { getIrysUploader } from "@/app/utils/helpers";
+import LoaderTx from "@/app/components/Common/LoaderTx";
 
 type CreateNftData = {
   name: string;
@@ -41,9 +44,11 @@ type Props = {
 
 const MintNft = ({ config }: Props) => {
   const umi = useUmi();
+  const wallet = useWallet();
   const { push: navigate } = useRouter();
   const { data: session } = useSession();
   const [loading, setLoading] = useState(false);
+  const [loadingTx, setLoadingTx] = useState(false);
   const [itemType, setItemType] = useState<"audio" | "video">("audio");
   const [activeTab, setActiveTab] = useState(0);
   const [detailsTab, setDetailsTab] = useState(0);
@@ -58,9 +63,11 @@ const MintNft = ({ config }: Props) => {
   const [image, setImage] = useState<File | null>(null);
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [properties, setProperties] = useState<Array<{ key: string; value: string }>>([]);
-  const [collection, setCollection] = useState<DigitalCollectionData | null>(null);
+  const [collection, setCollection] = useState<CollectionData | null>(null);
   const [checkingCapacity, setCheckingCapacity] = useState(true);
   const [merkleTreeAddress, setMerkleTreeAddress] = useState<string | null>(null);
+
+  const { connection } = useConnection();
 
   const handleUploadImage = (ev: React.ChangeEvent<HTMLInputElement>) => {
     const file = ev.target.files?.[0];
@@ -231,24 +238,23 @@ const MintNft = ({ config }: Props) => {
 
   const getStorageCost = useCallback(async () => {
     try {
-      const files: GenericFile[] = [];
+      const irysUploader = await getIrysUploader(wallet);
+      let bytes = 0;
       if (image) {
-        const genericImage = await createGenericFileFromBrowserFile(image);
-        files.push(genericImage);
+        bytes += image.size;
       }
       if (file) {
-        const genericFile = await createGenericFileFromBrowserFile(file);
-        files.push(genericFile);
+        bytes += file.size;
       }
-      if (files.length === 0) return 0;
-      const price = await umi.uploader.getUploadPrice(files);
-      const totalCost = amountToNumber(price);
-      setStorateCost(totalCost);
+      if (bytes === 0) return 0;
+      const price = await irysUploader.getPrice(bytes);
+      const totalCost = irysUploader.utils.fromAtomic(price);
+      setStorateCost(totalCost.toNumber());
     } catch (err) {
       console.log(err);
       setStorateCost(0);
     }
-  }, [umi, file, image]);
+  }, [wallet, file, image]);
 
   const resetCreateNftData = () => {
     setName("");
@@ -269,17 +275,14 @@ const MintNft = ({ config }: Props) => {
         toast.error("Please connect your wallet!");
         return;
       }
-
       if (!merkleTreeAddress) {
         toast.error("Merkle tree address not loaded, Please try again reloading the page!");
         return;
       }
-
       if (!collection) {
         toast.error("Collection is required!");
         return;
       }
-
       if (!image || !file) {
         toast.error("Display Image and Audio/Video file is required!");
         return;
@@ -294,30 +297,23 @@ const MintNft = ({ config }: Props) => {
         image,
         properties,
       };
-
       const result = validateNftData(data);
       if (result.error) {
         toast.error(result.error.message);
         return;
       }
-
       setLoading(true);
+      setLoadingTx(true);
 
-      const genericImage = await createGenericFileFromBrowserFile(image);
-      const [imageUrl] = await umi.uploader.upload([genericImage], {
-        onProgress: (percent) => {
-          console.log(percent);
-        },
-      });
-      console.log(imageUrl);
+      const irysUploader = await getIrysUploader(wallet);
 
-      const genericFile = await createGenericFileFromBrowserFile(file);
-      const [fileUrl] = await umi.uploader.upload([genericFile], {
-        onProgress: (percent) => {
-          console.log(percent);
-        },
-      });
+      const fileRes = await irysUploader.uploadFile(file);
+      const fileUrl = `https://gateway.irys.xyz/${fileRes.id}`;
       console.log(fileUrl);
+
+      const imageRes = await irysUploader.uploadFile(image);
+      const imageUrl = `https://gateway.irys.xyz/${imageRes.id}`;
+      console.log(imageUrl);
 
       const metadata: JsonMetadata = {
         name: result.value.name,
@@ -340,8 +336,9 @@ const MintNft = ({ config }: Props) => {
         },
       };
 
-      const jsonUrl = await umi.uploader.uploadJson(metadata);
-
+      const tags = [{ name: "Content-Type", value: "application/json" }];
+      const jsonRes = await irysUploader.upload(JSON.stringify(metadata), { tags });
+      const jsonUrl = `https://gateway.irys.xyz/${jsonRes.id}`;
       console.log(jsonUrl);
 
       const leafOwner = umi.identity.publicKey;
@@ -351,7 +348,8 @@ const MintNft = ({ config }: Props) => {
       const response = await mintToCollectionV1(umi, {
         leafOwner,
         merkleTree,
-        collectionMint,
+        collectionMint: collectionMint,
+        collectionAuthority: umi.identity,
         metadata: {
           name: name,
           uri: jsonUrl,
@@ -378,12 +376,14 @@ const MintNft = ({ config }: Props) => {
 
       toast.success("NFT minted successfully!");
       setLoading(false);
+      setLoadingTx(false);
       setActiveTab(0);
       resetCreateNftData();
       navigate(`/u/${session.user.wallet}`);
     } catch (err) {
       console.log(err);
       setLoading(false);
+      setLoadingTx(false);
       toast.error("Error minting NFT!");
     }
   };
@@ -427,6 +427,8 @@ const MintNft = ({ config }: Props) => {
 
   return (
     <>
+      {loadingTx && <LoaderTx />}
+
       {session ? (
         <>
           {!checkingCapacity ? (
@@ -507,7 +509,7 @@ const MintNft = ({ config }: Props) => {
                                       onDrop={handleDropImage}
                                       onDragOver={(event) => event.preventDefault()}
                                     >
-                                      <input id="image_input" className="hidden" type="file" accept="image/*" onChange={handleUploadImage} />
+                                      <input id="image_input" className="hidden" type="file" accept=".jpg,.jpeg,.png,.gif,.svg" onChange={handleUploadImage} />
                                       <div className="text-center text-sm text-gray-500">
                                         <FiFilePlus size="24" />
                                       </div>
@@ -529,9 +531,9 @@ const MintNft = ({ config }: Props) => {
                                       <div className="mt-3 text-sm font-semibold">Properties</div>
                                       <div className="mt-2 grid grid-cols-2 gap-3">
                                         {properties.map((property, index) => (
-                                          <div key={index}>
-                                            <div className="font-medium text-gray-200">{_.truncate(property.value.toString(), { length: 20 })}</div>
-                                            <div className="font-thin text-sm text-gray-400">{_.truncate(property.key.toString(), { length: 20 })}</div>
+                                          <div key={index} className="px-3 py-2 shadow rounded-md bg-gray-700">
+                                            <div className="font-semibold">{property.value}</div>
+                                            <div className="mb-1 text-sm text-gray-300">{property.key}</div>
                                           </div>
                                         ))}
                                       </div>
@@ -544,7 +546,9 @@ const MintNft = ({ config }: Props) => {
 
                           <div>
                             <div className="text-xl font-semibold">Create NFT</div>
-                            <div className="mt-2">Enter details of the NFT.</div>
+                            <div className="mt-2">
+                              Enter details of the NFT. You will be prompted multiple times to sign messages when uploading Display Image, Audio/Video File, and JSON Metadata.
+                            </div>
 
                             <div className="mt-6 overflow-y-auto">
                               <div className="w-full mb-3 py-1 font-semibold border-b border-gray-600">Select Category</div>
@@ -842,9 +846,9 @@ const MintNft = ({ config }: Props) => {
                                   <div className="text-sm font-semibold">Properties</div>
                                   <div className="mt-2 grid grid-cols-3 gap-3">
                                     {properties.map((property, index) => (
-                                      <div key={index}>
-                                        <div className="font-medium text-gray-200">{_.truncate(property.value.toString(), { length: 20 })}</div>
-                                        <div className="font-thin text-sm text-gray-400">{_.truncate(property.key.toString(), { length: 20 })}</div>
+                                      <div key={index} className="px-3 py-2 shadow rounded-md bg-gray-800">
+                                        <div className="font-semibold">{property.value}</div>
+                                        <div className="mb-1 text-sm text-gray-300">{property.key}</div>
                                       </div>
                                     ))}
                                   </div>

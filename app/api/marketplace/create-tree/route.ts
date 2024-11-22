@@ -15,7 +15,6 @@ export async function GET(request: NextRequest) {
       maxBufferSize: 64,
     });
     const result = await builder.sendAndConfirm(umi);
-
     console.log(merkleTree.publicKey.toString());
 
     const signature = bs58.encode(result.signature);

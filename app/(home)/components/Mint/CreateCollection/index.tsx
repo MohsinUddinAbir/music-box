@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, ChangeEvent, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import _ from "lodash";
 import Joi from "joi";
 import bs58 from "bs58";
@@ -9,14 +9,18 @@ import useUmi from "@/app/hooks/useUmi";
 import { IUser } from "@prisma/client";
 import classNames from "classnames";
 import TextInput from "@/app/components/Common/TextInput";
-import { FiChevronRight, FiFilePlus } from "react-icons/fi";
 import useFetchData from "@/app/hooks/useFetchData";
-import { DigitalCollectionData } from "@/types/nft-types";
 import DisplayImage from "@/app/components/Common/DisplayImage";
-import { JsonMetadata, createV1 } from "@metaplex-foundation/mpl-token-metadata";
-import { amountToNumber, createGenericFileFromBrowserFile, generateSigner, percentAmount, publicKey, sol } from "@metaplex-foundation/umi";
 import { MarketplaceConfig } from "@/types/base-types";
 import { transferSol } from "@metaplex-foundation/mpl-toolbox";
+import { getErrorResponseMessage, getIrysUploader } from "@/app/utils/helpers";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { CollectionData } from "@/types/nft-types";
+import { FiChevronRight, FiFilePlus } from "react-icons/fi";
+import { JsonMetadata, createNft } from "@metaplex-foundation/mpl-token-metadata";
+import { generateSigner, percentAmount, publicKey, sol, transactionBuilder } from "@metaplex-foundation/umi";
+import LoaderTx from "@/app/components/Common/LoaderTx";
+import authService from "@/app/services/AuthService";
 
 type CreateCollectionData = {
   collName: string;
@@ -27,14 +31,16 @@ type CreateCollectionData = {
 type Props = {
   user: IUser;
   config: MarketplaceConfig;
-  collection: DigitalCollectionData | null;
-  setCollection: React.Dispatch<React.SetStateAction<DigitalCollectionData | null>>;
+  collection: CollectionData | null;
+  setCollection: React.Dispatch<React.SetStateAction<CollectionData | null>>;
   handleGoNextPage: () => void;
 };
 
 const CreateCollection = ({ user: u, config, collection, setCollection, handleGoNextPage }: Props) => {
   const umi = useUmi();
+  const wallet = useWallet();
   const [loading, setLoading] = useState(false);
+  const [loadingTx, setLoadingTx] = useState(false);
   const [storageCost, setStorateCost] = useState(0);
   const [collectionTab, setCollectionTab] = useState(0);
 
@@ -43,7 +49,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
   const [collImage, setCollImage] = useState<File | null>(null);
   const [collImageSrc, setCollImageSrc] = useState<string | null>(null);
 
-  const { data: collections, fetchData: fetchCollections, isLoading: isLoadingCollections } = useFetchData<Array<DigitalCollectionData>>([]);
+  const { data: collections, fetchData: fetchCollections, isLoading: isLoadingCollections } = useFetchData<Array<CollectionData>>([]);
 
   const loadUserCollections = () => {
     fetchCollections(`/api/u/${u.wallet}/collections`);
@@ -119,13 +125,11 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
         return;
       }
       setLoading(true);
-      const genericImage = await createGenericFileFromBrowserFile(collImage);
+      setLoadingTx(true);
 
-      const [imageUrl] = await umi.uploader.upload([genericImage], {
-        onProgress: (percent) => {
-          console.log(percent);
-        },
-      });
+      const irysUploader = await getIrysUploader(wallet);
+      const imageRes = await irysUploader.uploadFile(collImage);
+      const imageUrl = `https://gateway.irys.xyz/${imageRes.id}`;
       console.log(imageUrl);
 
       const metadata: JsonMetadata = {
@@ -141,51 +145,79 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
           ],
         },
       };
-
-      const jsonUrl = await umi.uploader.uploadJson(metadata);
+      const tags = [{ name: "Content-Type", value: "application/json" }];
+      const jsonRes = await irysUploader.upload(JSON.stringify(metadata), { tags });
+      const jsonUrl = `https://gateway.irys.xyz/${jsonRes.id}`;
       console.log(jsonUrl);
 
-      const collectionId = generateSigner(umi);
-      let builder = createV1(umi, {
-        authority: umi.identity,
-        mint: collectionId,
+      const collectionMint = generateSigner(umi);
+      let builder = createNft(umi, {
+        mint: collectionMint,
         name: collName,
         uri: jsonUrl,
+        authority: umi.identity,
+        tokenOwner: umi.identity.publicKey,
         isCollection: true,
         sellerFeeBasisPoints: percentAmount(0),
       });
 
       if (config.collectionCreationFee > 0) {
-        builder = transferSol(umi, {
+        let builder2 = transferSol(umi, {
           amount: sol(config.collectionCreationFee),
           destination: publicKey(config.feeDestinationAddress),
         });
+        builder = builder.add(builder2);
       }
 
-      const response = await builder.sendAndConfirm(umi, { send: { commitment: "finalized" } });
+      const response = await builder.sendAndConfirm(umi);
 
       const signature = bs58.encode(response.signature);
       console.log(signature);
 
-      toast.success("Collection created successfully");
+      // authService
+      //   .updateNewCollection({ id: collectionMint.publicKey.toString() })
+      //   .then((res) => {
+      //     const { collection } = res.data;
+      //     setCollection(collection);
+      //     setLoading(false);
+      //     setLoadingTx(false);
+      //     setCollectionTab(1);
+      //     loadUserCollections();
+      //     resetCreateCollectionData();
+      //     toast.success("Collection created successfully");
+      //   })
+      //   .catch((err) => {
+      //     console.error(err);
+      //     setLoading(false);
+      //     setLoadingTx(false);
+      //     setCollectionTab(1);
+      //     loadUserCollections();
+      //     resetCreateCollectionData();
+      //     const message = getErrorResponseMessage(err);
+      //     toast.error(message);
+      //   });
+
       setLoading(false);
+      setLoadingTx(false);
       setCollectionTab(1);
       loadUserCollections();
       resetCreateCollectionData();
+      toast.success("Collection created successfully");
     } catch (err) {
       console.log(err);
       toast.error("Error creating new Collection!");
       setLoading(false);
+      setLoadingTx(false);
     }
   };
 
   const getStorageCost = useCallback(async () => {
     try {
       if (collImage) {
-        const genericImage = await createGenericFileFromBrowserFile(collImage);
-        const price = await umi.uploader.getUploadPrice([genericImage]);
-        const totalCost = amountToNumber(price);
-        console.log(totalCost);
+        const irysUploader = await getIrysUploader(wallet);
+
+        const price = await irysUploader.getPrice(collImage.size);
+        const totalCost = Number(price);
         setStorateCost(totalCost);
       } else {
         setStorateCost(0);
@@ -194,7 +226,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       console.log(err);
       setStorateCost(0);
     }
-  }, [umi, collImage]);
+  }, [wallet, collImage]);
 
   useEffect(() => {
     getStorageCost();
@@ -202,6 +234,8 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
 
   return (
     <div>
+      {loadingTx && <LoaderTx />}
+
       <div className="border-b border-solid border-gray-600 mb-6">
         <div className="my-10 grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="flex justify-center">
@@ -289,7 +323,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
                       </label>
                     )}
                   </div>
-                  <input id="coll_image_input" className="hidden" type="file" accept="image/*" onChange={handleUploadCollImage} />
+                  <input id="coll_image_input" className="hidden" type="file" accept=".jpg,.jpeg,.png,.gif,.svg" onChange={handleUploadCollImage} />
                   <div>
                     <div className="mb-2 font-semibold text-gray-200">Collection Image (Required)</div>
                     <div className="mb-4 text-sm text-gray-500">Supported file types are JPG, PNG, GIF, and SVG.</div>
