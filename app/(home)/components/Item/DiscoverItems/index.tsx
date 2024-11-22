@@ -185,15 +185,21 @@ export default function DiscoverItems({ config }: Props) {
                                 {session && session.user.wallet === item.owner ? (
                                   <>
                                     {item.listing ? (
-                                      <button className="w-full h-full p-1 rounded text-center text-white bg-yellow-500 hover:bg-yellow-600">Unlist</button>
+                                      <button onClick={() => setUnisting(item)} className="w-full h-full p-1 rounded text-center text-white bg-yellow-500 hover:bg-yellow-600">
+                                        Unlist
+                                      </button>
                                     ) : (
-                                      <button className="w-full h-full p-1 rounded text-center text-white bg-green-500 hover:bg-green-600">List Now</button>
+                                      <button onClick={() => setListing(item)} className="w-full h-full p-1 rounded text-center text-white bg-green-500 hover:bg-green-600">
+                                        List Now
+                                      </button>
                                     )}
                                   </>
                                 ) : (
                                   <>
                                     {item.listing ? (
-                                      <button className="w-full h-full p-1 rounded text-center text-white bg-green-500 hover:bg-green-600">Buy Now</button>
+                                      <button onClick={() => setBuying(item)} className="w-full h-full p-1 rounded text-center text-white bg-green-500 hover:bg-green-600">
+                                        Buy Now
+                                      </button>
                                     ) : (
                                       <button className="w-full h-full p-1 rounded text-center text-white bg-gray-500 hover:bg-gray-600">Unlisted</button>
                                     )}
