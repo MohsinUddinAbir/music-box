@@ -236,26 +236,6 @@ const MintNft = ({ config }: Props) => {
     setActiveTab(2);
   };
 
-  const getStorageCost = useCallback(async () => {
-    try {
-      const irysUploader = await getIrysUploader(wallet);
-      let bytes = 0;
-      if (image) {
-        bytes += image.size;
-      }
-      if (file) {
-        bytes += file.size;
-      }
-      if (bytes === 0) return 0;
-      const price = await irysUploader.getPrice(bytes);
-      const totalCost = irysUploader.utils.fromAtomic(price);
-      setStorateCost(totalCost.toNumber());
-    } catch (err) {
-      console.log(err);
-      setStorateCost(0);
-    }
-  }, [wallet, file, image]);
-
   const resetCreateNftData = () => {
     setName("");
     setDesc("");
@@ -394,6 +374,25 @@ const MintNft = ({ config }: Props) => {
     }
   };
 
+  const getStorageCost = useCallback(async () => {
+    try {
+      let bytes = 0;
+      if (file) bytes += file.size;
+      if (image) bytes += image.size;
+      if (bytes > 100 * 1024) {
+        const irysUploader = await getIrysUploader(wallet);
+        const price = await irysUploader.getPrice(bytes);
+        const totalCost = irysUploader.utils.fromAtomic(price);
+        setStorateCost(totalCost.toNumber());
+      } else {
+        setStorateCost(0);
+      }
+    } catch (err) {
+      console.log(err);
+      setStorateCost(0);
+    }
+  }, [wallet, file, image]);
+
   const checkMerkleTreeCapacity = useCallback(
     async (merkleTreeAddress: string) => {
       try {
@@ -416,10 +415,8 @@ const MintNft = ({ config }: Props) => {
   );
 
   useEffect(() => {
-    if (activeTab == 2) {
-      getStorageCost();
-    }
-  }, [activeTab, getStorageCost]);
+    getStorageCost();
+  }, [image, file, getStorageCost]);
 
   useEffect(() => {
     if (session) {
@@ -492,9 +489,9 @@ const MintNft = ({ config }: Props) => {
                     <div>
                       <div className="border-b border-solid border-gray-600 mb-6">
                         <div className="my-10 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                          <div>
-                            <div className="flex justify-center">
-                              <div className="w-96 shadow-lg rounded-xl bg-gray-800">
+                          <div className="w-full flex justify-center">
+                            <div className="w-96">
+                              <div className="w-full shadow-lg rounded-xl bg-gray-800">
                                 {image && imageSrc ? (
                                   <div className="w-full h-96 rounded-xl border border-gray-600 bg-gray-800 overflow-hidden relative">
                                     <button
@@ -546,6 +543,10 @@ const MintNft = ({ config }: Props) => {
                                     </div>
                                   )}
                                 </div>
+                              </div>
+
+                              <div className="w-full mt-4">
+                                <div className="font-semibold text-red-300">Total Storage Cost: {storageCost} SOL</div>
                               </div>
                             </div>
                           </div>

@@ -219,9 +219,8 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
 
   const getStorageCost = useCallback(async () => {
     try {
-      if (collImage) {
+      if (collImage && collImage.size > 100 * 1024) {
         const irysUploader = await getIrysUploader(wallet);
-
         const price = await irysUploader.getPrice(collImage.size);
         const totalCost = irysUploader.utils.fromAtomic(price);
         setStorateCost(totalCost.toNumber());
@@ -331,9 +330,9 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
                   </div>
                   <input id="coll_image_input" className="hidden" type="file" accept=".jpg,.jpeg,.png,.gif,.svg" onChange={handleUploadCollImage} />
                   <div>
-                    <div className="mb-2 font-semibold text-gray-200">Collection Image (Required)</div>
-                    <div className="mb-4 text-sm text-gray-500">Supported file types are JPG, PNG, GIF, and SVG.</div>
-
+                    <div className="mb-1 font-semibold text-gray-200">Collection Image (Required)</div>
+                    <div className="mb-2 text-sm text-gray-500">Supported file types are JPG, PNG, GIF, and SVG.</div>
+                    <div className="mb-2 font-semibold text-red-300">Storage Cost: {storageCost} SOL</div>
                     <label htmlFor="coll_image_input" className="button h-auto px-3 py-3 rounded-lg cursor-pointer">
                       Select
                     </label>
