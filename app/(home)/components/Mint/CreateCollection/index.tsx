@@ -128,7 +128,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       setLoading(true);
       setLoadingTx(true);
 
-      const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
+      const irysUploader = await getIrysUploader(connection, wallet);
 
       // Get cost to upload "size" bytes
       const price = await irysUploader.getPrice(collImage.size);
@@ -221,7 +221,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
   const getStorageCost = useCallback(async () => {
     try {
       if (collImage && collImage.size > 100 * 1024) {
-        const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
+        const irysUploader = await getIrysUploader(connection, wallet);
         const price = await irysUploader.getPrice(collImage.size);
         const totalCost = irysUploader.utils.fromAtomic(price);
         setStorateCost(totalCost.toNumber());
@@ -232,7 +232,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       console.log(err);
       setStorateCost(0);
     }
-  }, [connection, collImage]);
+  }, [connection, wallet, collImage]);
 
   useEffect(() => {
     getStorageCost();

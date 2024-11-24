@@ -285,7 +285,7 @@ const MintNft = ({ config }: Props) => {
       setLoading(true);
       setLoadingTx(true);
 
-      const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
+      const irysUploader = await getIrysUploader(connection, wallet);
 
       // Get cost to upload "size" bytes
       const size = image.size + file.size;
@@ -380,7 +380,7 @@ const MintNft = ({ config }: Props) => {
       if (file) bytes += file.size;
       if (image) bytes += image.size;
       if (bytes > 100 * 1024) {
-        const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
+        const irysUploader = await getIrysUploader(connection, wallet);
         const price = await irysUploader.getPrice(bytes);
         const totalCost = irysUploader.utils.fromAtomic(price);
         setStorateCost(totalCost.toNumber());
@@ -391,7 +391,7 @@ const MintNft = ({ config }: Props) => {
       console.log(err);
       setStorateCost(0);
     }
-  }, [connection, file, image]);
+  }, [connection, wallet, file, image]);
 
   const checkMerkleTreeCapacity = useCallback(
     async (merkleTreeAddress: string) => {

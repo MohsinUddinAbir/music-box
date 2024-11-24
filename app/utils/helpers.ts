@@ -1,12 +1,13 @@
 // import { clusterApiUrl } from '@solana/web3.js'
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
-import { clusterApiUrl } from "@solana/web3.js";
 import { WebUploader } from "@irys/web-upload";
 import { WebSolana } from "@irys/web-upload-solana";
+import { Connection } from "@solana/web3.js";
+import { WalletContextState } from "@solana/wallet-adapter-react";
 
-export const getIrysUploader = async (endpoint: string, wallet: any) => {
+export const getIrysUploader = async (connection: Connection, wallet: WalletContextState) => {
   try {
-    const irysUploader = await WebUploader(WebSolana).withRpc(endpoint).withProvider(wallet);
+    const irysUploader = await WebUploader(WebSolana).withRpc(connection.rpcEndpoint).withProvider(wallet);
     console.log(`Connected to Irys: ${irysUploader.address}`);
     return irysUploader;
   } catch (error) {
