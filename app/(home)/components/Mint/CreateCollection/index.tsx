@@ -203,11 +203,11 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       loadUserCollections();
       resetCreateCollectionData();
       toast.success("Collection created successfully");
-    } catch (err) {
+    } catch (err: any) {
       console.log(err);
-      toast.error("Error creating new Collection!");
       setLoading(false);
       setLoadingTx(false);
+      toast.error(err.message || "Error creating new Collection!");
     }
   };
 

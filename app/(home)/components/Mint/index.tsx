@@ -358,7 +358,7 @@ const MintNft = ({ config }: Props) => {
           creators: [{ address: umi.identity.publicKey, verified: false, share: 100 }],
           tokenStandard: 0,
         },
-      }).sendAndConfirm(umi, { send: { commitment: "finalized" } });
+      }).sendAndConfirm(umi);
 
       const signature = bs58.encode(response.signature);
       console.log(signature);
@@ -380,11 +380,11 @@ const MintNft = ({ config }: Props) => {
       setActiveTab(0);
       resetCreateNftData();
       navigate(`/u/${session.user.wallet}`);
-    } catch (err) {
+    } catch (err: any) {
       console.log(err);
       setLoading(false);
       setLoadingTx(false);
-      toast.error("Error minting NFT!");
+      toast.error(err.message || "Error minting NFT!");
     }
   };
 

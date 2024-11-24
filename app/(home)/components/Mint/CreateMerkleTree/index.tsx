@@ -89,11 +89,11 @@ const CreateMerkleTree = ({ user, handleGoNextPage }: Props) => {
           const message = getErrorResponseMessage(err);
           toast.error(message);
         });
-    } catch (err) {
+    } catch (err: any) {
       console.log(err);
       setLoading(false);
       setLoadingTx(false);
-      toast.error("Error creating Merkle Tree!");
+      toast.error(err.message || "Error creating Merkle Tree!");
     }
   };
 
