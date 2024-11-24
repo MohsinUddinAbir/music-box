@@ -45,8 +45,10 @@ type Props = {
 const MintNft = ({ config }: Props) => {
   const umi = useUmi();
   const wallet = useWallet();
+  const { connection } = useConnection();
   const { push: navigate } = useRouter();
   const { data: session } = useSession();
+
   const [loading, setLoading] = useState(false);
   const [loadingTx, setLoadingTx] = useState(false);
   const [itemType, setItemType] = useState<"audio" | "video">("audio");
@@ -66,8 +68,6 @@ const MintNft = ({ config }: Props) => {
   const [collection, setCollection] = useState<CollectionData | null>(null);
   const [checkingCapacity, setCheckingCapacity] = useState(true);
   const [merkleTreeAddress, setMerkleTreeAddress] = useState<string | null>(null);
-
-  const { connection } = useConnection();
 
   const handleUploadImage = (ev: React.ChangeEvent<HTMLInputElement>) => {
     const file = ev.target.files?.[0];
@@ -285,7 +285,7 @@ const MintNft = ({ config }: Props) => {
       setLoading(true);
       setLoadingTx(true);
 
-      const irysUploader = await getIrysUploader(wallet);
+      const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
 
       // Get cost to upload "size" bytes
       const size = image.size + file.size;
@@ -380,7 +380,7 @@ const MintNft = ({ config }: Props) => {
       if (file) bytes += file.size;
       if (image) bytes += image.size;
       if (bytes > 100 * 1024) {
-        const irysUploader = await getIrysUploader(wallet);
+        const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
         const price = await irysUploader.getPrice(bytes);
         const totalCost = irysUploader.utils.fromAtomic(price);
         setStorateCost(totalCost.toNumber());
@@ -391,7 +391,7 @@ const MintNft = ({ config }: Props) => {
       console.log(err);
       setStorateCost(0);
     }
-  }, [wallet, file, image]);
+  }, [connection, file, image]);
 
   const checkMerkleTreeCapacity = useCallback(
     async (merkleTreeAddress: string) => {

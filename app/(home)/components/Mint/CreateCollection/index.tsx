@@ -14,7 +14,7 @@ import DisplayImage from "@/app/components/Common/DisplayImage";
 import { MarketplaceConfig } from "@/types/base-types";
 import { transferSol } from "@metaplex-foundation/mpl-toolbox";
 import { getErrorResponseMessage, getIrysUploader } from "@/app/utils/helpers";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { CollectionData } from "@/types/nft-types";
 import { FiChevronRight, FiFilePlus } from "react-icons/fi";
 import { JsonMetadata, createNft } from "@metaplex-foundation/mpl-token-metadata";
@@ -39,6 +39,7 @@ type Props = {
 const CreateCollection = ({ user: u, config, collection, setCollection, handleGoNextPage }: Props) => {
   const umi = useUmi();
   const wallet = useWallet();
+  const { connection } = useConnection();
   const [loading, setLoading] = useState(false);
   const [loadingTx, setLoadingTx] = useState(false);
   const [storageCost, setStorateCost] = useState(0);
@@ -127,7 +128,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       setLoading(true);
       setLoadingTx(true);
 
-      const irysUploader = await getIrysUploader(wallet);
+      const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
 
       // Get cost to upload "size" bytes
       const price = await irysUploader.getPrice(collImage.size);
@@ -220,7 +221,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
   const getStorageCost = useCallback(async () => {
     try {
       if (collImage && collImage.size > 100 * 1024) {
-        const irysUploader = await getIrysUploader(wallet);
+        const irysUploader = await getIrysUploader(connection.rpcEndpoint, wallet);
         const price = await irysUploader.getPrice(collImage.size);
         const totalCost = irysUploader.utils.fromAtomic(price);
         setStorateCost(totalCost.toNumber());
@@ -231,7 +232,7 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       console.log(err);
       setStorateCost(0);
     }
-  }, [wallet, collImage]);
+  }, [connection, collImage]);
 
   useEffect(() => {
     getStorageCost();

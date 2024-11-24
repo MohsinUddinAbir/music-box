@@ -4,9 +4,10 @@ import { clusterApiUrl } from "@solana/web3.js";
 import { WebUploader } from "@irys/web-upload";
 import { WebSolana } from "@irys/web-upload-solana";
 
-export const getIrysUploader = async (wallet: any) => {
+export const getIrysUploader = async (endpoint: string, wallet: any) => {
   try {
-    const irysUploader = await WebUploader(WebSolana).withProvider(wallet);
+    const irysUploader = await WebUploader(WebSolana).withRpc(endpoint).withProvider(wallet);
+    console.log(`Connected to Irys: ${irysUploader.address}`);
     return irysUploader;
   } catch (error) {
     console.error("Error connecting to Irys:", error);
