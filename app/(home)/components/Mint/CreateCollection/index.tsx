@@ -223,8 +223,8 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
         const irysUploader = await getIrysUploader(wallet);
 
         const price = await irysUploader.getPrice(collImage.size);
-        const totalCost = Number(price);
-        setStorateCost(totalCost);
+        const totalCost = irysUploader.utils.fromAtomic(price);
+        setStorateCost(totalCost.toNumber());
       } else {
         setStorateCost(0);
       }
