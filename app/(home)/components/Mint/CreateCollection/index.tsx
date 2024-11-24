@@ -18,7 +18,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { CollectionData } from "@/types/nft-types";
 import { FiChevronRight, FiFilePlus } from "react-icons/fi";
 import { JsonMetadata, createNft } from "@metaplex-foundation/mpl-token-metadata";
-import { generateSigner, percentAmount, publicKey, sol, transactionBuilder } from "@metaplex-foundation/umi";
+import { generateSigner, percentAmount, publicKey, sol } from "@metaplex-foundation/umi";
 import LoaderTx from "@/app/components/Common/LoaderTx";
 import authService from "@/app/services/AuthService";
 
@@ -128,6 +128,12 @@ const CreateCollection = ({ user: u, config, collection, setCollection, handleGo
       setLoadingTx(true);
 
       const irysUploader = await getIrysUploader(wallet);
+
+      // Get cost to upload "size" bytes
+      const price = await irysUploader.getPrice(collImage.size);
+      console.log(`Uploading ${collImage.size} bytes costs ${irysUploader.utils.fromAtomic(price)} ${irysUploader.token}`);
+      await irysUploader.fund(price);
+
       const imageRes = await irysUploader.uploadFile(collImage);
       const imageUrl = `https://gateway.irys.xyz/${imageRes.id}`;
       console.log(imageUrl);

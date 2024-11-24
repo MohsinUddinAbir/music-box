@@ -307,6 +307,12 @@ const MintNft = ({ config }: Props) => {
 
       const irysUploader = await getIrysUploader(wallet);
 
+      // Get cost to upload "size" bytes
+      const size = image.size + file.size;
+      const price = await irysUploader.getPrice(size);
+      console.log(`Uploading ${size} bytes costs ${irysUploader.utils.fromAtomic(price)} ${irysUploader.token}`);
+      await irysUploader.fund(price);
+
       const fileRes = await irysUploader.uploadFile(file);
       const fileUrl = `https://gateway.irys.xyz/${fileRes.id}`;
       console.log(fileUrl);
