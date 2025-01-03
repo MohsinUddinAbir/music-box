@@ -34,7 +34,7 @@
     "mime-types": "^2.1.35",
     "moment": "^2.30.1",
     "music-box": "file:",
-    "next": "15.0.1",
+    "next": "15.1.3",
     "next-auth": "^4.24.10",
     "react": "18.3.1",
     "react-dom": "18.3.1",
